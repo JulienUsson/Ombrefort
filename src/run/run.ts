@@ -1,0 +1,205 @@
+import { CARDS, CARD_IDS, MAX_LEVEL, RELIC_IDS, STARTER_DECK } from '../data/cards';
+import {
+  ALTAR_FROM,
+  BOSS_FLOORS,
+  CAMP_FROM,
+  CAMP_REPAIR,
+  ELITE_FROM,
+  FLOORS,
+  MIN_DECK,
+  PACT_COST,
+  RARE_CHANCE,
+  REWARD_CHOICES,
+} from '../data/run';
+import { UNITS } from '../data/units';
+import { createFight, normalizeSeed, pickOne, rand, shuffle, towerHp } from '../sim';
+import type { CardId, FightKind, RelicId, State } from '../sim';
+import type { RoomKind, Run } from './types';
+
+const FULL_TOWERS = (): Run['towers'] => [UNITS.tower.hp, UNITS.tower.hp, UNITS.king.hp];
+
+export function newRun(seed: number): Run {
+  const run: Run = {
+    version: 1,
+    seed: normalizeSeed(seed),
+    floor: 0,
+    deck: [],
+    nextUid: 1,
+    relics: [],
+    towers: FULL_TOWERS(),
+    screen: 'map',
+    room: null,
+    doors: [],
+    reward: null,
+    kills: 0,
+  };
+  for (const key of STARTER_DECK) addCard(run, key);
+  run.doors = rollDoors(run, 1);
+  return run;
+}
+
+export function addCard(run: Run, key: CardId, lvl = 1): void {
+  run.deck.push({ uid: run.nextUid++, key, lvl });
+}
+
+export const currentFloor = (run: Run): number => Math.min(FLOORS, run.screen === 'map' ? run.floor + 1 : Math.max(1, run.floor));
+
+export const isBossFloor = (floor: number): boolean => BOSS_FLOORS.includes(floor);
+
+export function rollDoors(run: Run, floor: number): RoomKind[] {
+  if (isBossFloor(floor)) return ['boss'];
+  if (floor === 1) return ['combat'];
+  const options: RoomKind[] = ['combat'];
+  if (floor >= ELITE_FROM) options.push('elite');
+  if (floor >= CAMP_FROM) options.push('camp');
+  if (floor >= ALTAR_FROM) options.push('altar');
+  const count = Math.min(options.length, rand(run) < 0.4 ? 3 : 2);
+  const doors: RoomKind[] = shuffle(run, options.filter((k) => k !== 'combat')).slice(0, count - 1);
+  doors.splice(Math.floor(rand(run) * (doors.length + 1)), 0, 'combat');
+  return doors;
+}
+
+export const fightKind = (room: RoomKind): FightKind | null =>
+  room === 'combat' || room === 'elite' || room === 'boss' ? room : null;
+
+export function enterRoom(run: Run, door: number): State | null {
+  const room = run.doors[door];
+  if (run.screen !== 'map' || !room) return null;
+  run.floor++;
+  run.room = room;
+  run.doors = [];
+  const kind = fightKind(room);
+  if (!kind) {
+    run.screen = room === 'camp' ? 'camp' : 'altar';
+    return null;
+  }
+  run.screen = 'fight';
+  return startFight(run, kind);
+}
+
+export function startFight(run: Run, kind: FightKind): State {
+  return createFight({
+    seed: run.seed + run.floor * 7919,
+    floor: run.floor,
+    kind,
+    deck: run.deck,
+    relics: run.relics,
+    towers: run.towers,
+  });
+}
+
+export function rollCards(run: Run, rareChance: number): CardId[] {
+  const commons = CARD_IDS.filter((k) => CARDS[k].rarity === 'common');
+  const rares = CARD_IDS.filter((k) => CARDS[k].rarity === 'rare');
+  const out: CardId[] = [];
+  while (out.length < REWARD_CHOICES) {
+    const k = pickOne(run, rand(run) < rareChance ? rares : commons);
+    if (!out.includes(k)) out.push(k);
+  }
+  return out;
+}
+
+export function rollRelics(run: Run): RelicId[] {
+  return shuffle(
+    run,
+    RELIC_IDS.filter((r) => !run.relics.includes(r)),
+  ).slice(0, REWARD_CHOICES);
+}
+
+export function endFight(run: Run, fight: State): void {
+  if (run.screen !== 'fight') return;
+  run.kills += fight.kills;
+  if (fight.phase === 'over') {
+    run.towers = towerHp(fight);
+    run.screen = 'over';
+    return;
+  }
+  if (fight.phase !== 'won') return;
+  run.towers = towerHp(fight);
+  const kind = fight.kind;
+  if (kind === 'boss' && run.floor >= FLOORS) {
+    run.screen = 'victory';
+    return;
+  }
+  run.reward = {
+    relics: kind === 'combat' ? [] : rollRelics(run),
+    cards: rollCards(run, RARE_CHANCE[kind]),
+  };
+  run.screen = 'reward';
+}
+
+export function takeRelic(run: Run, relic: RelicId | null): void {
+  if (run.screen !== 'reward' || !run.reward?.relics.length) return;
+  if (relic && run.reward.relics.includes(relic)) run.relics.push(relic);
+  run.reward.relics = [];
+  if (!run.reward.cards.length) nextFloor(run);
+}
+
+export function takeCard(run: Run, key: CardId | null): void {
+  if (run.screen !== 'reward' || !run.reward || run.reward.relics.length) return;
+  if (key && run.reward.cards.includes(key)) addCard(run, key);
+  nextFloor(run);
+}
+
+export function nextFloor(run: Run): void {
+  run.reward = null;
+  run.room = null;
+  run.doors = rollDoors(run, run.floor + 1);
+  run.screen = 'map';
+}
+
+export function repairTowers(run: Run): void {
+  if (run.screen !== 'camp') return;
+  const [l, r, k] = run.towers;
+  const fix = (hp: number | null, max: number) => Math.min(max, (hp ?? 0) + max * CAMP_REPAIR);
+  run.towers = [fix(l, UNITS.tower.hp), fix(r, UNITS.tower.hp), fix(k, UNITS.king.hp)];
+  nextFloor(run);
+}
+
+export const upgradable = (run: Run) => run.deck.filter((c) => c.lvl < MAX_LEVEL);
+
+export function openForge(run: Run): void {
+  if (run.screen === 'camp' && upgradable(run).length) run.screen = 'forge';
+}
+
+export function upgradeCard(run: Run, uid: number): void {
+  const card = run.deck.find((c) => c.uid === uid);
+  if (run.screen !== 'forge' || !card || card.lvl >= MAX_LEVEL) return;
+  card.lvl++;
+  nextFloor(run);
+}
+
+export const canPurge = (run: Run): boolean => run.deck.length > MIN_DECK;
+
+export function openPurge(run: Run): void {
+  if (run.screen === 'altar' && canPurge(run)) run.screen = 'purge';
+}
+
+export function purgeCard(run: Run, uid: number): void {
+  if (run.screen !== 'purge' || !canPurge(run)) return;
+  const before = run.deck.length;
+  run.deck = run.deck.filter((c) => c.uid !== uid);
+  if (run.deck.length < before) nextFloor(run);
+}
+
+export const pactCost = (): number => Math.round(UNITS.king.hp * PACT_COST);
+
+export const canPact = (run: Run): boolean => run.towers[2] > pactCost() && rollRelicsLeft(run) > 0;
+
+const rollRelicsLeft = (run: Run): number => RELIC_IDS.filter((r) => !run.relics.includes(r)).length;
+
+export function sealPact(run: Run): void {
+  if (run.screen !== 'altar' || !canPact(run)) return;
+  run.towers = [run.towers[0], run.towers[1], run.towers[2] - pactCost()];
+  run.reward = { relics: rollRelics(run), cards: [] };
+  run.screen = 'reward';
+}
+
+export function backTo(run: Run): void {
+  if (run.screen === 'forge') run.screen = 'camp';
+  else if (run.screen === 'purge') run.screen = 'altar';
+}
+
+export function leaveRoom(run: Run): void {
+  if (run.screen === 'altar') nextFloor(run);
+}

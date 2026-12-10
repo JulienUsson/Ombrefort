@@ -77,6 +77,29 @@ export function drawUnit(c: Ctx, u: UnitId, x: number, y: number, t: number, e: 
       circ(c, x, b + 0.05, 0.08, '#fff6b0');
       break;
     }
+    case 'bombardier':
+      circ(c, x, b, r, TEAM);
+      shade(c, x, b, r);
+      circ(c, x, b - 0.08, 0.22, SKIN);
+      c.beginPath();
+      c.arc(x, b - 0.1, 0.25, Math.PI, 0);
+      c.fillStyle = '#5b3a1e';
+      c.fill();
+      circ(c, x + 0.38, b + 0.12 - sw * 0.3, 0.2, '#2a2a2e');
+      line(c, x + 0.44, b - 0.05 - sw * 0.3, x + 0.52, b - 0.2 - sw * 0.3, '#ffcf3a', 0.05);
+      break;
+    case 'faucon': {
+      const f = Math.sin(t * 12 + x) * 0.15;
+      poly(c, [[x - 0.1, b], [x - 0.75, b - 0.1 - f], [x - 0.3, b + 0.2]], '#8a5a33');
+      poly(c, [[x + 0.1, b], [x + 0.75, b - 0.1 - f], [x + 0.3, b + 0.2]], '#8a5a33');
+      circ(c, x, b, 0.26, '#a8703f');
+      circ(c, x, b - 0.22, 0.16, '#f1e6d0');
+      poly(c, [[x - 0.05, b - 0.36], [x + 0.05, b - 0.36], [x, b - 0.48]], GOLD);
+      circ(c, x - 0.06, b - 0.25, 0.03, '#15101d');
+      circ(c, x + 0.06, b - 0.25, 0.03, '#15101d');
+      poly(c, [[x - 0.12, b + 0.2], [x + 0.12, b + 0.2], [x, b + 0.42]], TEAM);
+      break;
+    }
     case 'baliste':
       c.fillStyle = '#8a5a2b';
       c.fillRect(x - 0.65, b - 0.6, 1.3, 1.25);

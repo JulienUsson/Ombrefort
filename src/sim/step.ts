@@ -1,23 +1,24 @@
-import { MANA_MAX, MANA_SECONDS, PROJECTILE_SPEED, TIDE_MULT, TIDE_WAVE } from '../data/arena';
+import { MANA_MAX, MANA_SECONDS, PROJECTILE_SPEED, TIDE_FLOOR, TIDE_MULT } from '../data/arena';
 import { UNITS } from '../data/units';
 import { castSpell, separate, strike, think } from './combat';
 import { addEntity, isTower } from './state';
 import type { Entity, State } from './types';
-import { startWave, waveCleared } from './waves';
+import { startAssault } from './waves';
 
 export const TICK = 1 / 60;
 
 export const manaRate = (s: State): number =>
-  (s.mods.regen * (s.wave >= TIDE_WAVE ? TIDE_MULT : 1)) / MANA_SECONDS;
+  (s.mods.regen * (s.floor >= TIDE_FLOOR ? TIDE_MULT : 1)) / MANA_SECONDS;
 
 export function step(s: State, dt: number): void {
-  if (s.paused || (s.phase !== 'play' && s.phase !== 'between')) return;
+  if (s.paused || (s.phase !== 'play' && s.phase !== 'between' && s.phase !== 'won')) return;
   s.time += dt;
+  if (s.phase === 'won') s.wonT += dt;
   const byId = new Map<number, Entity>(s.ents.map((e) => [e.id, e]));
   s.mana = Math.min(MANA_MAX, s.mana + dt * manaRate(s));
   if (s.phase === 'between') {
     s.bt -= dt;
-    if (s.bt <= 0) startWave(s);
+    if (s.bt <= 0) startAssault(s);
   }
   if (s.phase === 'play') {
     s.wt += dt;
@@ -29,7 +30,7 @@ export function step(s: State, dt: number): void {
   }
   for (const d of s.del) {
     if (s.time >= d.at) {
-      castSpell(s, d.key, d.x, d.y);
+      castSpell(s, d.key, d.lvl, d.x, d.y);
       d.done = true;
     }
   }
@@ -67,7 +68,10 @@ export function step(s: State, dt: number): void {
     if (e.u === 'king') s.phase = 'over';
   }
   s.ents = s.ents.filter((e) => !e.dead);
-  if (s.phase === 'play' && !s.q.length && !s.ents.some((e) => e.side === 'e')) waveCleared(s);
+  if (s.phase === 'play' && !s.q.length && !s.ents.some((e) => e.side === 'e')) {
+    s.phase = 'won';
+    s.fx.push({ k: 'ban', x: 0, y: 0, t: 0, d: 1.6, txt: 'Étage tenu' });
+  }
 }
 
 export function advance(s: State, seconds: number): void {

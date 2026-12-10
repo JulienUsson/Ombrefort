@@ -4,40 +4,39 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14301f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ombrefort">
 <title>Ombrefort</title>
-<meta name="description" content="Tower defense solo en temps réel : posez troupes et sorts depuis une main de quatre cartes pour tenir douze vagues de créatures d'ombre.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<meta name="description" content="Roguelike de tower defense en temps réel : descendez douze étages, construisez votre deck carte après carte et défendez vos tours contre les ombres.">
+<link rel="icon" href="./favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./apple-touch-icon-180x180.png">
 </head>
 <body>
 <div id="app">
 <main id="col">
 <header>
 <h1>Ombrefort</h1>
-<span class="pill" id="wv">Vague 0 / 12</span>
-<span class="pill" id="kc">0 ombres</span>
+<span class="pill" id="wv"></span>
+<span class="pill" id="kc"></span>
 <span class="sp"></span>
-<button class="hb" id="callB" hidden>Lancer</button>
-<button class="hb" id="pauseB">Pause</button>
+<button class="hb" id="deckB" hidden>Deck</button>
+<button class="hb" id="pauseB" hidden>Pause</button>
 </header>
-<div id="wrap"><div id="stage"><canvas id="arena"></canvas>
-<div id="ov">
-<section data-k="title"><h2>Ombrefort</h2><p>Les ombres sortent des failles et marchent sur votre donjon. Tenez douze vagues.</p><ul><li>Touchez une carte puis le terrain, ou glissez-la sur l'arène.</li><li>Les troupes se posent sous la rivière, les sorts partout.</li><li>Toutes les trois vagues, un bonus au choix.</li><li>Raccourcis : 1 à 4 pour les cartes, Espace pour la pause.</li></ul><button class="btn" id="goB">Défendre</button></section>
-<section data-k="boon" hidden><h3>Vague tenue</h3><p>Choisissez un bonus pour la suite.</p><div id="boons"></div></section>
-<section data-k="pause" hidden><h3>Pause</h3><p>Les ombres attendent.</p><button class="btn" id="resB">Reprendre</button></section>
-<section data-k="over" hidden><h2>Le donjon est tombé</h2><p id="overT"></p><button class="btn rb">Rejouer</button></section>
-<section data-k="win" hidden><h2>Ombrefort tient bon</h2><p id="winT"></p><button class="btn rb">Rejouer</button></section>
-</div></div></div>
+<div id="wrap"><div id="stage"><canvas id="arena" aria-label="Arène"></canvas><button class="btn" id="callB" hidden>Lancer l'assaut</button></div></div>
+<div id="fightUi">
 <div id="manaRow"><span id="mn">5</span><div class="bar"><div id="mf"></div></div><span id="tide" hidden>Marée ×1,5</span></div>
 <div id="hand"><div id="nx"><img alt="Carte suivante"><span>Suivante</span></div><div id="cards"></div></div>
+</div>
 </main>
 <aside id="side">
-<h3>Prochaine vague</h3><ul id="sq"></ul>
-<h3>Bonus acquis</h3><ul id="sb"></ul>
-<h3>Paquet</h3><ul id="sd"></ul>
+<h3>Assaut</h3><ul id="sq"></ul>
+<h3>Reliques</h3><ul id="sr"></ul>
+<h3>Deck</h3><ul id="sd"></ul>
 </aside>
 </div>
+<div id="ov" hidden><section id="ovs" role="dialog" aria-modal="true" aria-labelledby="ovt"></section></div>
 <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

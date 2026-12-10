@@ -6,6 +6,8 @@ export const UNITS: Record<UnitId, UnitDef> = {
   golem: { hp: 2000, dmg: 130, rng: 1.1, spd: 0.65, hit: 1.6, r: 0.85 },
   mage: { hp: 340, dmg: 105, rng: 5, spd: 1, hit: 1.5, r: 0.45, hitsAir: true, proj: true, splash: 1.4 },
   luciole: { hp: 70, dmg: 38, rng: 0.7, spd: 1.9, hit: 0.8, r: 0.3, air: true, hitsAir: true },
+  bombardier: { hp: 240, dmg: 75, rng: 4.5, spd: 0.9, hit: 1.6, r: 0.45, proj: true, splash: 1.2 },
+  faucon: { hp: 260, dmg: 58, rng: 1.6, spd: 1.7, hit: 1, r: 0.42, air: true, hitsAir: true },
   baliste: { hp: 800, dmg: 150, rng: 6.5, spd: 0, hit: 1.1, r: 0.75, hitsAir: true, proj: true, building: true, life: 30 },
   rodeur: { hp: 150, dmg: 46, rng: 0.8, spd: 1.4, hit: 1, r: 0.4 },
   brute: { hp: 650, dmg: 95, rng: 1, spd: 0.85, hit: 1.4, r: 0.65 },
@@ -34,5 +36,8 @@ export const GROUPS: Record<GroupEnemyId, { n: number; cost: number; from: numbe
   belier: { n: 1, cost: 4, from: 4 },
 };
 
-export const ENEMY_HP_PER_WAVE = 0.1;
-export const ENEMY_DMG_PER_WAVE = 0.04;
+export const ENEMY_HP_PER_FLOOR = 0.1;
+export const ENEMY_DMG_PER_FLOOR = 0.04;
+export const ELITE_HP_MULT = 1.15;
+export const ELITE_BUDGET_MULT = 1.35;
+export const BOSS_BUDGET_MULT = 0.55;

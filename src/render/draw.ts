@@ -1,7 +1,7 @@
 import { COLS, DEPLOY_MIN_Y, FORMATIONS, ROWS } from '../data/arena';
 import { CARDS } from '../data/cards';
 import { UNITS } from '../data/units';
-import { canAct, deployPos, isTower } from '../sim';
+import { canAct, cardOf, deployPos, isTower } from '../sim';
 import type { Entity, Fx, Projectile, State } from '../sim';
 import { drawField } from './field';
 import { GOLD, OUTLINE, SHADOW_EYE } from './palette';
@@ -23,8 +23,9 @@ export function render(c: Ctx, s: State, view: View, ptr: Pointer | null, clock:
   c.setTransform(view.scale * view.dpr, 0, 0, view.scale * view.dpr, 0, 0);
   c.clearRect(0, 0, COLS, ROWS);
   drawField(c, clock, s.ruins);
-  const selKey = s.sel !== null ? s.hand[s.sel] : undefined;
-  const sel = selKey ? CARDS[selKey] : null;
+  const selUid = s.sel !== null ? s.hand[s.sel] : undefined;
+  const selInst = selUid !== undefined ? cardOf(s, selUid) : undefined;
+  const sel = selInst ? CARDS[selInst.key] : null;
   if (sel?.kind === 'troop') {
     c.fillStyle = 'rgba(120,10,30,.22)';
     c.fillRect(0, 0, COLS, DEPLOY_MIN_Y);
@@ -57,14 +58,14 @@ export function render(c: Ctx, s: State, view: View, ptr: Pointer | null, clock:
   for (const e of list) if (isTower(e.u) || e.hp < e.max) drawBar(c, e);
   for (const f of s.fx) drawFx(c, f);
   if (s.phase === 'between' && !s.paused) {
-    outlinedText(c, `Vague ${s.wave + 1} dans ${Math.ceil(s.bt)} s`, COLS / 2, 6.5, 1, '#fff', OUTLINE);
+    outlinedText(c, `L'assaut commence dans ${Math.ceil(s.bt)} s`, COLS / 2, 6.5, 1, '#fff', OUTLINE);
   }
-  if (sel && selKey && ptr?.inside && canAct(s)) {
+  if (sel && ptr?.inside && canAct(s)) {
     const ok = s.mana >= sel.cost;
     if (sel.kind === 'spell') {
       c.beginPath();
       c.arc(ptr.x, ptr.y, sel.radius, 0, Math.PI * 2);
-      c.fillStyle = sel.freeze ? 'rgba(150,210,255,.28)' : 'rgba(255,120,40,.25)';
+      c.fillStyle = sel.effect === 'heal' ? 'rgba(120,255,150,.25)' : sel.effect === 'bolt' ? 'rgba(255,240,120,.22)' : sel.freeze ? 'rgba(150,210,255,.28)' : 'rgba(255,120,40,.25)';
       c.fill();
       c.setLineDash([0.3, 0.25]);
       c.strokeStyle = ok ? '#fff' : '#ff6b6b';
@@ -95,6 +96,9 @@ function drawProjectile(c: Ctx, p: Projectile): void {
   if (p.k === 'mage') {
     circ(c, p.x, p.y, 0.3, 'rgba(255,140,40,.4)');
     circ(c, p.x, p.y, 0.16, '#ffcf3a');
+  } else if (p.k === 'bombardier') {
+    circ(c, p.x, p.y, 0.17, '#2a2a2e');
+    circ(c, p.x + 0.08, p.y - 0.12, 0.05, '#ffcf3a');
   } else if (p.k === 'cracheur') {
     circ(c, p.x, p.y, 0.2, 'rgba(182,255,74,.4)');
     circ(c, p.x, p.y, 0.1, SHADOW_EYE);
@@ -134,6 +138,30 @@ function drawFx(c: Ctx, f: Fx): void {
         line(c, f.x, f.y, f.x + Math.cos(a) * f.r * q, f.y + Math.sin(a) * f.r * q, `rgba(255,255,255,${1 - q})`, 0.08);
       }
       break;
+    case 'heal':
+      circ(c, f.x, f.y, f.r * (0.5 + 0.5 * q), `rgba(${f.c},${0.4 * (1 - q)})`);
+      for (let i = 0; i < 8; i++) {
+        const a = i * 0.785;
+        const rr = f.r * 0.6 * (0.4 + (i % 3) * 0.25);
+        outlinedText(c, '+', f.x + Math.cos(a) * rr, f.y + Math.sin(a) * rr - q * 1.2, 0.7, `rgba(255,255,255,${1 - q})`, `rgba(30,110,50,${1 - q})`);
+      }
+      break;
+    case 'bolt': {
+      c.globalAlpha = 1 - q;
+      let px = f.x + 0.6;
+      let py = 0;
+      for (let i = 1; i <= 6; i++) {
+        const ny = (f.y * i) / 6;
+        const nx = f.x + (i === 6 ? 0 : Math.sin(i * 7.3 + f.x) * 0.5);
+        line(c, px, py, nx, ny, '#fff6a8', 0.16);
+        line(c, px, py, nx, ny, '#ffffff', 0.06);
+        px = nx;
+        py = ny;
+      }
+      circ(c, f.x, f.y, 0.6 * (1 - q) + 0.2, 'rgba(255,240,150,.6)');
+      c.globalAlpha = 1;
+      break;
+    }
     case 'ban':
       c.globalAlpha = Math.min(1, (1 - q) * 3);
       outlinedText(c, f.txt, COLS / 2, 9.5, 2.4, GOLD, OUTLINE);

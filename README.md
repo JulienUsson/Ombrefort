@@ -1,6 +1,8 @@
 # Ombrefort
 
-Tower defense solo en temps réel, joué avec des cartes. Les ombres sortent de deux failles et descendent vers votre donjon par les ponts de la rivière. Avec une main de quatre cartes payées en mana, vous posez troupes et sorts pour tenir douze vagues. Toutes les trois vagues, vous choisissez un bonus.
+Roguelike de tower defense en temps réel, joué avec des cartes. Vous descendez les douze étages d'un donjon envahi par les ombres. Vous partez avec quatre cartes, votre deck grandit à chaque étage, et vos tours gardent leurs blessures d'un combat à l'autre jusqu'au Gardien du douzième étage.
+
+Le jeu est une PWA : sur téléphone, on l'installe depuis le navigateur et il fonctionne hors ligne.
 
 ## Jouer
 
@@ -11,47 +13,69 @@ npm run dev
 
 Ouvrez l'URL affichée. `--host` est activé, donc le jeu est aussi accessible depuis un téléphone sur le même réseau.
 
-Contrôles :
+En combat :
 
 - toucher une carte puis le terrain, ou glisser la carte sur l'arène ;
 - les troupes se posent sous la rivière, les sorts n'importe où ;
 - `1` à `4` pour choisir une carte, `Échap` pour annuler, `Espace` pour la pause.
 
+## La descente
+
+- **Étages** : 12. Le Gardien (le Colosse) garde les étages 6 et 12.
+- **Portes** : après chaque étage, on choisit la suivante parmi deux ou trois.
+  - Combat : une carte en récompense.
+  - Élite (dès l'étage 3) : un assaut renforcé, une relique puis une carte, souvent rare.
+  - Feu de camp (dès l'étage 2) : réparer les tours, ou améliorer une carte jusqu'au niveau 3.
+  - Autel (dès l'étage 3) : retirer une carte, ou sceller un pacte (le donjon perd des PV contre une relique).
+- **Deck** : on part de Lanciers, Archères, Lucioles et Météore. Tant que le deck compte quatre cartes, la main n'en tient que trois.
+- **Tours** : leurs PV passent d'un étage à l'autre. Une tour détruite reste en ruine jusqu'au prochain feu de camp. Si le donjon tombe, la descente est perdue.
+- **Sauvegarde** : la partie est enregistrée dans le navigateur entre les étages et pendant les combats.
+
 ## Commandes
 
-| Commande            | Rôle                                                  |
-| ------------------- | ----------------------------------------------------- |
-| `npm run dev`       | serveur de dev avec rechargement à chaud              |
-| `npm run build`     | vérification des types puis build dans `dist/`        |
-| `npm run preview`   | sert le build                                         |
-| `npm run typecheck` | vérification des types seule                          |
-| `npm test`          | tests de la simulation (Vitest)                       |
-
-Le build produit un unique `dist/index.html` autonome (scripts et styles inclus), facile à héberger ou à partager.
+| Commande               | Rôle                                                              |
+| ---------------------- | ----------------------------------------------------------------- |
+| `npm run dev`          | serveur de dev avec rechargement à chaud                          |
+| `npm run build`        | vérification des types puis build PWA dans `dist/`                |
+| `npm run build:single` | build en une seule page autonome dans `dist-single/`, sans PWA    |
+| `npm run preview`      | sert le build                                                     |
+| `npm run typecheck`    | vérification des types seule                                      |
+| `npm test`             | tests de la simulation et de la descente (Vitest)                 |
+| `npm run icons`        | régénère les icônes PNG depuis `public/favicon.svg`               |
 
 ## Architecture
 
 ```
 src/
-  data/     constantes de l'arène, unités, cartes, vagues, bonus
-  sim/      simulation pure : état, ciblage, déplacements, vagues, cartes
+  data/     constantes de l'arène, unités, cartes, reliques, salles
+  sim/      simulation pure d'un combat : état, ciblage, déplacements, vagues, cartes
+  run/      la descente : étages, portes, récompenses, feu de camp, autel, sauvegarde
   render/   dessin Canvas 2D de l'arène et des sprites
-  ui/       HUD en HTML (main, mana, écrans) et gestion des entrées
+  ui/       HUD en HTML, écrans entre les étages, entrées, PWA
+  app.ts    relie la descente, le combat en cours et la sauvegarde
   main.ts   boucle de jeu à pas fixe
-tests/      tests de la simulation
+tests/      tests du combat et de la descente
 ```
 
 Règles qui tiennent le projet :
 
-- **La simulation ne touche jamais au DOM ni à `Math.random`.** Elle avance par pas fixes (`TICK`, 1/60 s) et tire ses nombres d'un générateur à graine stocké dans l'état. À graine et actions égales, une partie se rejoue à l'identique. C'est ce qui permet de la tester, de faire jouer des parties automatiques pour l'équilibrage, et plus tard des replays ou des défis à graine fixe.
-- **L'équilibrage vit dans `src/data/`.** Points de vie, dégâts, coûts, budget des vagues et bonus sont des données.
+- **La simulation et la descente ne touchent jamais au DOM ni à `Math.random`.** Le combat avance par pas fixes (`TICK`, 1/60 s). Les nombres aléatoires viennent d'un générateur à graine stocké dans l'état. À graine et actions égales, une partie se rejoue à l'identique.
+- **L'équilibrage vit dans `src/data/`.**
+- **L'état est du JSON pur**, ce qui rend la sauvegarde triviale.
 - **Le rendu lit l'état sans le modifier.**
+
+## Déploiement
+
+Le workflow `Pages` publie `dist/` sur GitHub Pages à chaque push sur `main`. Il faut d'abord :
+
+- choisir « GitHub Actions » comme source dans *Settings → Pages* ;
+- créer la variable de dépôt `PAGES_ENABLED` avec la valeur `true`.
 
 ## Feuille de route
 
+- [x] PWA installable et jouable hors ligne
+- [x] Descente roguelike : étages, deck qui grandit, reliques, feu de camp, autel
 - [ ] Équilibrage : simulateur de parties automatiques en ligne de commande
 - [ ] Son et musique
-- [ ] Progression entre les parties (déblocage de cartes, construction du paquet)
-- [ ] Cibles à attaquer côté ennemi (les failles)
-- [ ] PWA installable
+- [ ] Progression entre les descentes (déblocage de cartes)
 - [ ] Application Android avec Capacitor

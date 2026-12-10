@@ -1,6 +1,6 @@
 import { AGGRO_RANGE, BRIDGES, COLS, RIVER_BOTTOM, RIVER_MID, RIVER_TOP, ROWS } from '../data/arena';
-import { CARDS } from '../data/cards';
-import { ENEMY_DMG_PER_WAVE, UNITS } from '../data/units';
+import { CARDS, levelMult } from '../data/cards';
+import { UNITS } from '../data/units';
 import { isTower } from './state';
 import type { CardId, Entity, Side, State } from './types';
 
@@ -44,11 +44,7 @@ export function waypoint(e: Entity, tx: number, ty: number): [number, number] {
   return [lane, top ? RIVER_TOP - 0.25 : RIVER_BOTTOM + 0.25];
 }
 
-export function damageOf(s: State, e: Entity): number {
-  const d = UNITS[e.u].dmg;
-  if (e.side === 'e') return d * (1 + ENEMY_DMG_PER_WAVE * (s.wave - 1));
-  return d * (isTower(e.u) ? s.mods.tdmg : s.mods.dmg);
-}
+export const damageOf = (e: Entity): number => UNITS[e.u].dmg * e.pow;
 
 export function strike(
   s: State,
@@ -75,16 +71,33 @@ export function strike(
   }
 }
 
-export function castSpell(s: State, key: CardId, x: number, y: number): void {
+export function castSpell(s: State, key: CardId, lvl: number, x: number, y: number): void {
   const c = CARDS[key];
   if (c.kind !== 'spell') return;
-  for (const o of s.ents) {
-    if (o.side !== 'e' || o.hp <= 0) continue;
-    if (Math.hypot(o.x - x, o.y - y) <= c.radius + UNITS[o.u].r * 0.5) {
-      o.hp -= c.dmg * s.mods.sdmg;
-      o.fl = 0.15;
-      if (c.freeze) o.frz = c.freeze;
+  const amount = c.amount * levelMult(key, lvl) * s.mods.sdmg;
+  const inside = (o: Entity) => o.hp > 0 && Math.hypot(o.x - x, o.y - y) <= c.radius + UNITS[o.u].r * 0.5;
+  if (c.effect === 'heal') {
+    for (const o of s.ents) if (o.side === 'p' && inside(o)) o.hp = Math.min(o.max, o.hp + amount);
+    s.fx.push({ k: 'heal', x, y, r: c.radius, t: 0, d: 0.7, c: '120,255,150' });
+    return;
+  }
+  if (c.effect === 'bolt') {
+    const hits = s.ents
+      .filter((o) => o.side === 'e' && inside(o))
+      .sort((a, b) => b.hp - a.hp)
+      .slice(0, c.targets ?? 1);
+    for (const o of hits) {
+      o.hp -= amount;
+      o.fl = 0.2;
+      s.fx.push({ k: 'bolt', x: o.x, y: o.y, t: 0, d: 0.35 });
     }
+    return;
+  }
+  for (const o of s.ents) {
+    if (o.side !== 'e' || !inside(o)) continue;
+    o.hp -= amount;
+    o.fl = 0.15;
+    if (c.freeze) o.frz = c.freeze;
   }
   const ice = c.freeze !== undefined;
   s.fx.push({ k: ice ? 'ice' : 'boom', x, y, r: c.radius, t: 0, d: ice ? 0.7 : 0.5, c: '255,120,40' });
@@ -112,7 +125,7 @@ export function think(s: State, e: Entity, dt: number, byId: Map<number, Entity>
     if (e.cd > 0) return;
     e.cd = d.hit;
     e.atk = 0.18;
-    const dmg = damageOf(s, e);
+    const dmg = damageOf(e);
     if (d.proj) {
       s.proj.push({
         x: e.x,
