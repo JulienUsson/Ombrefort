@@ -1,0 +1,183 @@
+import { AGGRO_RANGE, BRIDGES, COLS, RIVER_BOTTOM, RIVER_MID, RIVER_TOP, ROWS } from '../data/arena';
+import { CARDS } from '../data/cards';
+import { ENEMY_DMG_PER_WAVE, UNITS } from '../data/units';
+import { isTower } from './state';
+import type { CardId, Entity, Side, State } from './types';
+
+export const gap = (a: Entity, b: Entity): number => Math.hypot(a.x - b.x, a.y - b.y) - UNITS[a.u].r - UNITS[b.u].r;
+
+export const canHit = (e: Entity, o: Entity): boolean =>
+  (!UNITS[o.u].air || !!UNITS[e.u].hitsAir) && (!UNITS[e.u].buildingsOnly || !!UNITS[o.u].building);
+
+export function pickTarget(s: State, e: Entity): Entity | null {
+  const d = UNITS[e.u];
+  let best: Entity | null = null;
+  let bd = Infinity;
+  for (const o of s.ents) {
+    if (o.side === e.side || o.hp <= 0 || !canHit(e, o)) continue;
+    const g = gap(e, o);
+    if (d.spd === 0 && g > d.rng) continue;
+    if (e.side === 'e' && !d.buildingsOnly && !UNITS[o.u].building && g > AGGRO_RANGE) continue;
+    if (g < bd) {
+      bd = g;
+      best = o;
+    }
+  }
+  return best;
+}
+
+const BRIDGE_LANE = 0.7;
+
+const nearestBridge = (x: number): number =>
+  Math.abs(x - BRIDGES[0]) < Math.abs(x - BRIDGES[1]) ? BRIDGES[0] : BRIDGES[1];
+
+export function waypoint(e: Entity, tx: number, ty: number): [number, number] {
+  if (UNITS[e.u].air) return [tx, ty];
+  const top = e.y < RIVER_MID;
+  const targetTop = ty < RIVER_MID;
+  const inRiver = e.y > RIVER_TOP - 0.05 && e.y < RIVER_BOTTOM + 0.05;
+  if (top === targetTop && !inRiver) return [tx, ty];
+  const [b0, b1] = BRIDGES;
+  const bx = Math.abs(e.x - b0) + Math.abs(tx - b0) <= Math.abs(e.x - b1) + Math.abs(tx - b1) ? b0 : b1;
+  const lane = Math.max(bx - BRIDGE_LANE, Math.min(bx + BRIDGE_LANE, e.x));
+  if (inRiver || Math.abs(e.x - bx) <= BRIDGE_LANE + 0.05) return [lane, targetTop ? RIVER_TOP - 0.5 : RIVER_BOTTOM + 0.5];
+  return [lane, top ? RIVER_TOP - 0.25 : RIVER_BOTTOM + 0.25];
+}
+
+export function damageOf(s: State, e: Entity): number {
+  const d = UNITS[e.u].dmg;
+  if (e.side === 'e') return d * (1 + ENEMY_DMG_PER_WAVE * (s.wave - 1));
+  return d * (isTower(e.u) ? s.mods.tdmg : s.mods.dmg);
+}
+
+export function strike(
+  s: State,
+  side: Side,
+  target: Entity | null,
+  dmg: number,
+  x: number,
+  y: number,
+  splash: number,
+  hitsAir: boolean,
+): void {
+  if (splash > 0) {
+    for (const o of s.ents) {
+      if (o.side === side || o.hp <= 0 || (UNITS[o.u].air && !hitsAir)) continue;
+      if (Math.hypot(o.x - x, o.y - y) <= splash + UNITS[o.u].r) {
+        o.hp -= dmg;
+        o.fl = 0.12;
+      }
+    }
+    s.fx.push({ k: 'boom', x, y, r: splash, t: 0, d: 0.35, c: side === 'p' ? '255,140,40' : '182,255,74' });
+  } else if (target) {
+    target.hp -= dmg;
+    target.fl = 0.12;
+  }
+}
+
+export function castSpell(s: State, key: CardId, x: number, y: number): void {
+  const c = CARDS[key];
+  if (c.kind !== 'spell') return;
+  for (const o of s.ents) {
+    if (o.side !== 'e' || o.hp <= 0) continue;
+    if (Math.hypot(o.x - x, o.y - y) <= c.radius + UNITS[o.u].r * 0.5) {
+      o.hp -= c.dmg * s.mods.sdmg;
+      o.fl = 0.15;
+      if (c.freeze) o.frz = c.freeze;
+    }
+  }
+  const ice = c.freeze !== undefined;
+  s.fx.push({ k: ice ? 'ice' : 'boom', x, y, r: c.radius, t: 0, d: ice ? 0.7 : 0.5, c: '255,120,40' });
+}
+
+export function think(s: State, e: Entity, dt: number, byId: Map<number, Entity>): void {
+  const d = UNITS[e.u];
+  e.fl = Math.max(0, e.fl - dt);
+  e.atk = Math.max(0, e.atk - dt);
+  if (d.life) e.hp -= (e.max / d.life) * dt;
+  if (e.frz > 0) {
+    e.frz -= dt;
+    return;
+  }
+  e.cd -= dt;
+  e.rt -= dt;
+  let t = byId.get(e.tid) ?? null;
+  if (!t || t.hp <= 0 || (e.rt <= 0 && gap(e, t) > d.rng)) {
+    t = pickTarget(s, e);
+    e.rt = 0.3;
+    e.tid = t ? t.id : 0;
+  }
+  if (!t) return;
+  if (gap(e, t) <= d.rng) {
+    if (e.cd > 0) return;
+    e.cd = d.hit;
+    e.atk = 0.18;
+    const dmg = damageOf(s, e);
+    if (d.proj) {
+      s.proj.push({
+        x: e.x,
+        y: e.y - (isTower(e.u) ? 0.6 : 0),
+        tid: t.id,
+        tx: t.x,
+        ty: t.y,
+        dmg,
+        splash: d.splash ?? 0,
+        side: e.side,
+        k: e.u,
+        hitsAir: !!d.hitsAir,
+      });
+    } else {
+      strike(s, e.side, t, dmg, t.x, t.y, d.splash ?? 0, !!d.hitsAir);
+    }
+  } else if (d.spd > 0) {
+    const [wx, wy] = waypoint(e, t.x, t.y);
+    const dx = wx - e.x;
+    const dy = wy - e.y;
+    const l = Math.hypot(dx, dy);
+    if (l > 1e-3) {
+      const m = Math.min(d.spd * dt, l);
+      e.x += (dx / l) * m;
+      e.y += (dy / l) * m;
+    }
+  }
+}
+
+export function separate(s: State): void {
+  const a = s.ents;
+  for (let i = 0; i < a.length; i++) {
+    for (let j = i + 1; j < a.length; j++) {
+      const p = a[i] as Entity;
+      const q = a[j] as Entity;
+      const up = UNITS[p.u];
+      const uq = UNITS[q.u];
+      if (!!up.air !== !!uq.air) continue;
+      let dx = q.x - p.x;
+      let dy = q.y - p.y;
+      const dd = Math.hypot(dx, dy) || 0.01;
+      const min = up.r + uq.r;
+      if (dd >= min) continue;
+      const ps = up.building ? 0 : uq.r ** 2;
+      const qs = uq.building ? 0 : up.r ** 2;
+      const tot = ps + qs;
+      if (!tot) continue;
+      const o = min - dd;
+      dx /= dd;
+      dy /= dd;
+      p.x -= (dx * o * ps) / tot;
+      p.y -= (dy * o * ps) / tot;
+      q.x += (dx * o * qs) / tot;
+      q.y += (dy * o * qs) / tot;
+    }
+  }
+  for (const e of a) {
+    const u = UNITS[e.u];
+    if (u.building) continue;
+    e.x = Math.max(u.r * 0.6, Math.min(COLS - u.r * 0.6, e.x));
+    e.y = Math.max(0.3, Math.min(ROWS - 0.3, e.y));
+    if (!u.air && e.y > RIVER_TOP && e.y < RIVER_BOTTOM) {
+      const bx = nearestBridge(e.x);
+      if (Math.abs(e.x - bx) > 1.1) e.y = e.y < RIVER_MID ? RIVER_TOP : RIVER_BOTTOM;
+      else e.x = Math.max(bx - 0.8, Math.min(bx + 0.8, e.x));
+    }
+  }
+}

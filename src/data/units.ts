@@ -1,0 +1,38 @@
+import type { EnemyId, GroupEnemyId, UnitDef, UnitId } from '../sim/types';
+
+export const UNITS: Record<UnitId, UnitDef> = {
+  lancier: { hp: 280, dmg: 62, rng: 0.9, spd: 1.15, hit: 1.1, r: 0.45 },
+  archere: { hp: 150, dmg: 48, rng: 5, spd: 1.15, hit: 1, r: 0.4, hitsAir: true, proj: true },
+  golem: { hp: 2000, dmg: 130, rng: 1.1, spd: 0.65, hit: 1.6, r: 0.85 },
+  mage: { hp: 340, dmg: 105, rng: 5, spd: 1, hit: 1.5, r: 0.45, hitsAir: true, proj: true, splash: 1.4 },
+  luciole: { hp: 70, dmg: 38, rng: 0.7, spd: 1.9, hit: 0.8, r: 0.3, air: true, hitsAir: true },
+  baliste: { hp: 800, dmg: 150, rng: 6.5, spd: 0, hit: 1.1, r: 0.75, hitsAir: true, proj: true, building: true, life: 30 },
+  rodeur: { hp: 150, dmg: 46, rng: 0.8, spd: 1.4, hit: 1, r: 0.4 },
+  brute: { hp: 650, dmg: 95, rng: 1, spd: 0.85, hit: 1.4, r: 0.65 },
+  cracheur: { hp: 190, dmg: 55, rng: 4.5, spd: 1.05, hit: 1.3, r: 0.42, hitsAir: true, proj: true },
+  chauve: { hp: 110, dmg: 40, rng: 0.7, spd: 1.9, hit: 0.9, r: 0.35, air: true, hitsAir: true },
+  belier: { hp: 950, dmg: 210, rng: 0.9, spd: 1.2, hit: 1.5, r: 0.7, buildingsOnly: true },
+  colosse: { hp: 4200, dmg: 260, rng: 1.3, spd: 0.55, hit: 2, r: 1.15, splash: 1.2 },
+  tower: { hp: 1700, dmg: 72, rng: 7, spd: 0, hit: 0.8, r: 1.3, hitsAir: true, proj: true, building: true },
+  king: { hp: 3000, dmg: 95, rng: 7.5, spd: 0, hit: 1, r: 1.6, hitsAir: true, proj: true, building: true },
+};
+
+export const ENEMY_NAMES: Record<EnemyId, string> = {
+  rodeur: 'Rôdeurs',
+  chauve: 'Chauves-ombres',
+  cracheur: 'Cracheurs',
+  brute: 'Brutes',
+  belier: 'Béliers',
+  colosse: 'Colosse',
+};
+
+export const GROUPS: Record<GroupEnemyId, { n: number; cost: number; from: number }> = {
+  rodeur: { n: 3, cost: 2, from: 1 },
+  chauve: { n: 3, cost: 2, from: 2 },
+  cracheur: { n: 2, cost: 2.5, from: 2 },
+  brute: { n: 1, cost: 3, from: 3 },
+  belier: { n: 1, cost: 4, from: 4 },
+};
+
+export const ENEMY_HP_PER_WAVE = 0.1;
+export const ENEMY_DMG_PER_WAVE = 0.04;
