@@ -20,16 +20,12 @@ import {
   rollDoors,
   sealPact,
   takeCard,
-  takeItem,
   takeRelic,
-  equipItem,
-  unequipItem,
   tapDeckCard,
   toggleDeck,
   upgradeCard,
 } from '../src/run/run';
 import { migrate } from '../src/run/save';
-import { STARTER_ITEMS } from '../src/data/items';
 import type { Run } from '../src/run/types';
 import { type State, TICK, canAct, cardOf, playCard, rand, step } from '../src/sim';
 
@@ -96,75 +92,21 @@ describe('run', () => {
     expect(next?.ents.filter((e) => e.u === 'tower')).toHaveLength(1);
   });
 
-  it('gives a relic, then an item, then a card after an elite', () => {
+  it('gives a relic, then a card after an elite', () => {
     const run = newRun(5);
     run.floor = 3;
     winFight(run, enter(run, 'elite'));
     expect(run.reward?.relics).toHaveLength(3);
-    expect(run.reward?.items).toHaveLength(3);
     takeCard(run, run.reward?.cards[0] ?? null);
-    takeItem(run, run.reward?.items[0] ?? null);
     expect(run.cards).toHaveLength(4);
-    expect(run.items).toEqual([...STARTER_ITEMS]);
     const relic = run.reward?.relics[0] ?? null;
     takeRelic(run, relic);
     expect(run.relics).toEqual([relic]);
-    takeCard(run, run.reward?.cards[0] ?? null);
-    expect(run.cards).toHaveLength(4);
-    const item = run.reward?.items[0] ?? null;
-    takeItem(run, item);
-    expect(run.items).toEqual([...STARTER_ITEMS, item]);
     expect(run.screen).toBe('reward');
     const fresh = run.reward?.cards.find((k) => !run.cards.some((c) => c.key === k)) ?? null;
     expect(fresh).not.toBeNull();
     takeCard(run, fresh);
     expect(run.cards).toHaveLength(5);
-  });
-
-  it('gives no item after a plain fight', () => {
-    const run = newRun(7);
-    winFight(run, enter(run, 'combat'));
-    expect(run.reward?.items).toEqual([]);
-  });
-
-  it('equips items on troops, swaps them and gives them back', () => {
-    const run = newRun(8);
-    const lance = run.cards.find((c) => c.key === 'lance');
-    const meteor = run.cards.find((c) => c.key === 'meteor');
-    if (!lance || !meteor) throw new Error('starter deck changed');
-    expect(equipItem(run, meteor.uid, 'siege')).toBe(false);
-    expect(equipItem(run, lance.uid, 'siege')).toBe(true);
-    expect(lance.item).toBe('siege');
-    expect(run.items).toEqual(['garde']);
-    expect(equipItem(run, lance.uid, 'garde')).toBe(true);
-    expect(lance.item).toBe('garde');
-    expect(run.items).toEqual(['siege']);
-    expect(equipItem(run, lance.uid, 'chasse')).toBe(false);
-    expect(unequipItem(run, lance.uid)).toBe(true);
-    expect(lance.item).toBeUndefined();
-    expect(run.items.sort()).toEqual(['garde', 'siege']);
-  });
-
-  it('keeps movement items off static troops', () => {
-    const run = newRun(9);
-    const bal = addCard(run, 'bal');
-    run.items.push('chasse');
-    expect(equipItem(run, bal.uid, 'garde')).toBe(false);
-    expect(equipItem(run, bal.uid, 'chasse')).toBe(true);
-  });
-
-  it('returns the item of a removed card and carries items into fights', () => {
-    const run = newRun(10);
-    const lance = run.cards.find((c) => c.key === 'lance');
-    if (!lance) throw new Error('starter deck changed');
-    equipItem(run, lance.uid, 'siege');
-    const fight = enter(run, 'combat');
-    expect(fight?.deck.find((c) => c.uid === lance.uid)?.item).toBe('siege');
-    run.screen = 'altar';
-    addCard(run, 'golem');
-    openPurge(run);
-    purgeCard(run, lance.uid);
-    expect(run.items.sort()).toEqual(['garde', 'siege']);
   });
 
   it('builds doors that always include a fight and follow the unlock floors', () => {
@@ -335,11 +277,22 @@ describe('run', () => {
     const old: Record<string, unknown> = { ...v1, version: 1, deck: cards, floor: 1, screen: 'fight' };
     delete old.cards;
     const save = migrate({ run: old as never, fight: {} as never });
-    expect(save?.run.version).toBe(4);
-    expect(save?.run.items).toEqual([...STARTER_ITEMS]);
+    expect(save?.run.version).toBe(5);
     expect(save?.run.cards).toHaveLength(5);
     expect(save?.run.deck).toHaveLength(4);
     expect(save?.fight).toBeNull();
+  });
+
+  it('drops the items of version 4 saves and keeps the fight', () => {
+    const run = newRun(35) as unknown as Record<string, unknown>;
+    const cards = (run.cards as Record<string, unknown>[]).map((c, i) => (i === 0 ? { ...c, item: 'siege' } : c));
+    const fight = { phase: 'play' } as never;
+    const save = migrate({ run: { ...run, version: 4, cards, items: ['garde'], reward: { relics: [], items: ['chasse'], cards: ['golem'] } }, fight });
+    expect(save?.run.version).toBe(5);
+    expect(save?.run).not.toHaveProperty('items');
+    expect(save?.run.cards.some((c) => 'item' in c)).toBe(false);
+    expect(save?.run.reward).toEqual({ relics: [], cards: ['golem'] });
+    expect(save?.fight).toBe(fight);
   });
 
   it('fuses a card won twice into the copy already owned', () => {
@@ -368,22 +321,16 @@ describe('run', () => {
     }
   });
 
-  it('merges duplicates of older saves, keeping the deck slot and the items', () => {
+  it('merges duplicates of older saves, keeping the deck slot', () => {
     const run = newRun(41);
-    const inDeck = run.cards.find((c) => c.key === 'lance');
-    if (!inDeck) throw new Error('no lancers');
-    const reserve = { uid: run.nextUid++, key: 'lance' as const, lvl: 3, item: 'garde' as const };
+    const reserve = { uid: run.nextUid++, key: 'lance' as const, lvl: 3 };
     run.cards.push(reserve);
-    inDeck.item = 'siege';
-    run.items = [];
     const save = migrate({ run, fight: null });
     const left = save?.run.cards.filter((c) => c.key === 'lance') ?? [];
     expect(left.map((c) => c.uid)).toEqual([reserve.uid]);
     expect(left[0]?.lvl).toBe(4);
     expect(save?.run.deck).toContain(reserve.uid);
     expect(save?.run.deck).toHaveLength(4);
-    expect(left[0]?.item).toBe('garde');
-    expect(save?.run.items).toEqual(['siege']);
   });
 
   it('keeps the minimum collection size when merging', () => {
@@ -421,7 +368,6 @@ describe('run', () => {
           }
         } else if (run.screen === 'reward') {
           if (run.reward?.relics.length) takeRelic(run, run.reward.relics[0] ?? null);
-          else if (run.reward?.items.length) takeItem(run, run.reward.items[0] ?? null);
           else takeCard(run, run.reward?.cards[0] ?? null);
         } else if (run.screen === 'camp') {
           repairTowers(run);

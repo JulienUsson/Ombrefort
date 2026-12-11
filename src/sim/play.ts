@@ -32,11 +32,6 @@ export function playCard(s: State, slot: number, x: number, y: number): boolean 
     for (const [ox, oy] of FORMATIONS[c.count]) {
       const e = addEntity(s, c.unit, 'p', p.x + ox, p.y + oy, mult);
       e.ln = ln;
-      if (inst.item) e.pri = inst.item;
-      if (inst.item === 'garde') {
-        e.hx = e.x;
-        e.hy = e.y;
-      }
     }
   }
   s.cyc.push(uid);

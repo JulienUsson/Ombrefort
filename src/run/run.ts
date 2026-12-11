@@ -13,24 +13,22 @@ import {
   RARE_CHANCE,
   REWARD_CHOICES,
 } from '../data/run';
-import { ITEMS, ITEM_CHOICES, ITEM_IDS, STARTER_ITEMS } from '../data/items';
 import { UNITS } from '../data/units';
 import { createFight, normalizeSeed, pickOne, rand, shuffle, towerHp } from '../sim';
-import type { CardId, CardInst, FightKind, ItemId, RelicId, State } from '../sim';
+import type { CardId, CardInst, FightKind, RelicId, State } from '../sim';
 import type { RoomKind, Run } from './types';
 
 const FULL_TOWERS = (): Run['towers'] => [UNITS.tower.hp, UNITS.tower.hp, UNITS.king.hp];
 
 export function newRun(seed: number): Run {
   const run: Run = {
-    version: 4,
+    version: 5,
     seed: normalizeSeed(seed),
     floor: 0,
     cards: [],
     deck: [],
     nextUid: 1,
     relics: [],
-    items: [...STARTER_ITEMS],
     towers: FULL_TOWERS(),
     screen: 'map',
     room: null,
@@ -117,10 +115,6 @@ export function mergeDuplicates(run: Run): void {
     for (const lose of rest) {
       if (run.cards.length <= MIN_DECK) return;
       keep.lvl = fusedLevel(keep.lvl, lose.lvl);
-      if (lose.item) {
-        if (keep.item) run.items.push(lose.item);
-        else keep.item = lose.item;
-      }
       const slot = run.deck.indexOf(lose.uid);
       run.cards = run.cards.filter((c) => c.uid !== lose.uid);
       if (slot >= 0) {
@@ -217,16 +211,13 @@ export function endFight(run: Run, fight: State): void {
   }
   run.reward = {
     relics: kind === 'combat' ? [] : rollRelics(run),
-    items: kind === 'combat' ? [] : rollItems(run),
     cards: rollCards(run, RARE_CHANCE[kind]),
   };
   run.screen = 'reward';
 }
 
-export const rollItems = (run: Run): ItemId[] => shuffle(run, [...ITEM_IDS]).slice(0, ITEM_CHOICES);
-
 const rewardDone = (run: Run): void => {
-  if (run.reward && !run.reward.relics.length && !run.reward.items.length && !run.reward.cards.length) nextFloor(run);
+  if (run.reward && !run.reward.relics.length && !run.reward.cards.length) nextFloor(run);
 };
 
 export function takeRelic(run: Run, relic: RelicId | null): void {
@@ -236,39 +227,8 @@ export function takeRelic(run: Run, relic: RelicId | null): void {
   rewardDone(run);
 }
 
-export function takeItem(run: Run, item: ItemId | null): void {
-  if (run.screen !== 'reward' || !run.reward || run.reward.relics.length || !run.reward.items.length) return;
-  if (item && run.reward.items.includes(item)) run.items.push(item);
-  run.reward.items = [];
-  rewardDone(run);
-}
-
-export const canEquip = (card: CardInst, item: ItemId): boolean => {
-  const c = CARDS[card.key];
-  if (c.kind !== 'troop') return false;
-  return !ITEMS[item].mobile || UNITS[c.unit].spd > 0;
-};
-
-export function equipItem(run: Run, uid: number, item: ItemId): boolean {
-  const card = run.cards.find((c) => c.uid === uid);
-  const at = run.items.indexOf(item);
-  if (!canEditDeck(run) || !card || at < 0 || !canEquip(card, item)) return false;
-  run.items.splice(at, 1);
-  if (card.item) run.items.push(card.item);
-  card.item = item;
-  return true;
-}
-
-export function unequipItem(run: Run, uid: number): boolean {
-  const card = run.cards.find((c) => c.uid === uid);
-  if (!canEditDeck(run) || !card?.item) return false;
-  run.items.push(card.item);
-  delete card.item;
-  return true;
-}
-
 export function takeCard(run: Run, key: CardId | null): void {
-  if (run.screen !== 'reward' || !run.reward || run.reward.relics.length || run.reward.items.length) return;
+  if (run.screen !== 'reward' || !run.reward || run.reward.relics.length) return;
   if (key && run.reward.cards.includes(key)) addCard(run, key);
   nextFloor(run);
 }
@@ -312,7 +272,6 @@ export function purgeCard(run: Run, uid: number): void {
   if (run.screen !== 'purge' || !canPurge(run)) return;
   const card = run.cards.find((c) => c.uid === uid);
   if (!card) return;
-  if (card.item) run.items.push(card.item);
   run.cards = run.cards.filter((c) => c.uid !== uid);
   run.deck = run.deck.filter((u) => u !== uid);
   nextFloor(run);
@@ -327,7 +286,7 @@ const rollRelicsLeft = (run: Run): number => RELIC_IDS.filter((r) => !run.relics
 export function sealPact(run: Run): void {
   if (run.screen !== 'altar' || !canPact(run)) return;
   run.towers = [run.towers[0], run.towers[1], run.towers[2] - pactCost()];
-  run.reward = { relics: rollRelics(run), items: [], cards: [] };
+  run.reward = { relics: rollRelics(run), cards: [] };
   run.screen = 'reward';
 }
 

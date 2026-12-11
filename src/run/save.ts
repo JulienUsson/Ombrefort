@@ -1,10 +1,9 @@
-import { STARTER_ITEMS } from '../data/items';
 import { deckCapacity, mergeDuplicates } from './run';
-import type { CardInst, ItemId, State } from '../sim';
-import type { Reward, Run } from './types';
+import type { CardInst, State } from '../sim';
+import type { Run } from './types';
 
-const KEY = 'ombrefort.save.v4';
-const LEGACY_KEYS = ['ombrefort.save.v3', 'ombrefort.save.v2', 'ombrefort.save.v1'];
+const KEY = 'ombrefort.save.v5';
+const LEGACY_KEYS = ['ombrefort.save.v4', 'ombrefort.save.v3', 'ombrefort.save.v2', 'ombrefort.save.v1'];
 const BEST_KEY = 'ombrefort.best.v1';
 
 export interface Save {
@@ -20,37 +19,38 @@ function storage(): Storage | null {
   }
 }
 
-interface RunV1 extends Omit<Run, 'version' | 'cards' | 'deck'> {
-  version: 1;
-  deck: CardInst[];
-}
+type Legacy = Record<string, unknown> & { version?: number; cards?: unknown; deck?: unknown; reward?: Record<string, unknown> | null };
 
-interface RunV3 extends Omit<Run, 'version' | 'items' | 'reward'> {
-  version: 2 | 3;
-  reward: (Omit<Reward, 'items'> & { items?: ItemId[] }) | null;
-}
+const clean = (run: Legacy, cards: CardInst[], deck: number[]): Run => {
+  const { items: _items, reward, ...rest } = run;
+  const strip = cards.map(({ item: _item, ...c }: CardInst & { item?: unknown }) => c);
+  return {
+    ...(rest as unknown as Run),
+    version: 5,
+    cards: strip,
+    deck,
+    reward: reward ? { relics: (reward.relics as Run['relics']) ?? [], cards: (reward.cards as CardInst['key'][]) ?? [] } : null,
+  };
+};
 
-const withItems = (run: RunV3 | Omit<RunV1, 'deck'>): Pick<Run, 'version' | 'items' | 'reward'> => ({
-  version: 4,
-  items: [...STARTER_ITEMS],
-  reward: run.reward ? { ...run.reward, items: run.reward.items ?? [] } : null,
-});
-
-export function migrate(data: { run: Run | RunV3 | RunV1; fight: State | null }): Save | null {
+export function migrate(data: { run: unknown; fight: State | null }): Save | null {
   const save = upgrade(data);
   if (save) mergeDuplicates(save.run);
   return save;
 }
 
-function upgrade(data: { run: Run | RunV3 | RunV1; fight: State | null }): Save | null {
-  const run = data.run;
-  if (run?.version === 4) return Array.isArray(run.cards) && Array.isArray(run.items) ? (data as Save) : null;
-  if (run?.version === 3) return Array.isArray(run.cards) ? { run: { ...run, ...withItems(run) }, fight: data.fight } : null;
-  if (run?.version === 2) return Array.isArray(run.cards) ? { run: { ...run, ...withItems(run) }, fight: null } : null;
-  if (run?.version !== 1 || !Array.isArray(run.deck)) return null;
-  const { deck, ...rest } = run;
-  const next: Run = { ...rest, ...withItems(rest), cards: deck, deck: [] };
-  next.deck = deck.slice(0, deckCapacity(next)).map((c) => c.uid);
+function upgrade(data: { run: unknown; fight: State | null }): Save | null {
+  const run = data.run as Legacy | null;
+  if (!run || typeof run !== 'object') return null;
+  if (run.version === 5) return Array.isArray(run.cards) ? { run: run as unknown as Run, fight: data.fight } : null;
+  if (run.version === 4 || run.version === 3 || run.version === 2) {
+    if (!Array.isArray(run.cards) || !Array.isArray(run.deck)) return null;
+    return { run: clean(run, run.cards as CardInst[], run.deck as number[]), fight: run.version === 2 ? null : data.fight };
+  }
+  if (run.version !== 1 || !Array.isArray(run.deck)) return null;
+  const cards = run.deck as CardInst[];
+  const next = clean(run, cards, []);
+  next.deck = cards.slice(0, deckCapacity(next)).map((c) => c.uid);
   return { run: next, fight: null };
 }
 
