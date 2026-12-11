@@ -243,6 +243,76 @@ export function drawUnit(c: Ctx, u: UnitId, x: number, y: number, t: number, e: 
       horns(c, x, b - r * 0.5, 0.3);
       eyes(c, x, b - 0.08, 0.14);
       break;
+    case 'boutefeu': {
+      circ(c, x, b, r, '#3a1f2a');
+      shade(c, x, b, r);
+      eyes(c, x, b - 0.04, 0.11);
+      line(c, x, b - r, x + 0.12, b - r - 0.22, '#5a3b22', 0.05);
+      const k = Math.abs(Math.sin(t * 16 + x));
+      circ(c, x + 0.13, b - r - 0.26, 0.1 + k * 0.06, 'rgba(255,160,40,.6)');
+      circ(c, x + 0.13, b - r - 0.26, 0.05, '#fff1a0');
+      break;
+    }
+    case 'chaman': {
+      circ(c, x, b, r, SHADOW_BODY);
+      shade(c, x, b, r);
+      poly(c, [[x - 0.3, b - 0.15], [x + 0.3, b - 0.15], [x, b - 0.7]], '#4b2a5e');
+      eyes(c, x, b - 0.04, 0.1);
+      line(c, x + 0.38, b + 0.35, x + 0.38, b - 0.55, '#3a2a1a', 0.06);
+      const g = 0.1 + Math.sin(t * 5 + x) * 0.02;
+      circ(c, x + 0.38, b - 0.6, g * 2, 'rgba(182,255,74,.3)');
+      circ(c, x + 0.38, b - 0.6, g, SHADOW_EYE);
+      break;
+    }
+    case 'spectre': {
+      const f = Math.sin(t * 4 + x) * 0.08;
+      poly(c, [[x - r, b], [x - r * 0.8, b + 0.55 + f], [x - r * 0.3, b + 0.35], [x, b + 0.6 - f], [x + r * 0.3, b + 0.35], [x + r * 0.8, b + 0.55 + f], [x + r, b]], 'rgba(60,48,90,.85)');
+      circ(c, x, b, r, 'rgba(70,58,104,.92)');
+      shade(c, x, b, r);
+      eyes(c, x, b - 0.06, 0.13);
+      circ(c, x, b + 0.15, 0.08, '#15101d');
+      break;
+    }
+    case 'carapace':
+      circ(c, x, b, r, SHADOW_BODY);
+      c.beginPath();
+      c.arc(x, b + 0.05, r * 0.95, Math.PI * 1.05, Math.PI * 1.95);
+      c.lineTo(x + r * 0.7, b + 0.35);
+      c.lineTo(x - r * 0.7, b + 0.35);
+      c.closePath();
+      c.fillStyle = '#5d5f6b';
+      c.fill();
+      shade(c, x, b, r);
+      for (const k of [-0.28, 0, 0.28]) line(c, x + k, b - r * 0.75, x + k * 1.2, b + 0.3, 'rgba(20,20,30,.45)', 0.05);
+      eyes(c, x, b + 0.18, 0.11);
+      line(c, x + 0.5, b + 0.1, x + 0.7, b + 0.5 + sw * 0.3, '#4a4c56', 0.12);
+      break;
+    case 'mere':
+      ell(c, x, b + 0.15, r * 1.05, r * 0.85, '#2c2238');
+      shade(c, x, b + 0.15, r);
+      for (const [ox, oy] of [[-0.35, 0.35], [0.1, 0.45], [0.38, 0.2]] as const) circ(c, x + ox, b + oy, 0.13, 'rgba(182,255,74,.55)');
+      circ(c, x, b - 0.3, 0.32, SHADOW_BODY);
+      eyes(c, x, b - 0.34, 0.1);
+      horns(c, x, b - 0.5, 0.25);
+      break;
+    case 'larve':
+      ell(c, x, b, r * 1.1, r * 0.8, '#3d3152');
+      shade(c, x, b, r);
+      circ(c, x - 0.07, b - 0.04, 0.05, SHADOW_EYE);
+      circ(c, x + 0.07, b - 0.04, 0.05, SHADOW_EYE);
+      break;
+    case 'mortier':
+      circ(c, x, b, r, SHADOW_BODY);
+      shade(c, x, b, r);
+      eyes(c, x - 0.12, b + 0.05, 0.09);
+      c.save();
+      c.translate(x + 0.15, b - 0.1);
+      c.rotate(-0.5 - sw * 0.2);
+      c.fillStyle = '#4a4c56';
+      c.fillRect(-0.13, -0.62, 0.26, 0.62);
+      c.restore();
+      circ(c, x + 0.15, b - 0.1, 0.16, '#33343c');
+      break;
     case 'colosse':
       horns(c, x, b - r * 0.6, 0.7);
       circ(c, x, b, r, '#2f2540');

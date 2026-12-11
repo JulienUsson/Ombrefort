@@ -1,6 +1,6 @@
 import { AGGRO_RANGE, COLS, RIVER_BOTTOM, RIVER_MID, RIVER_TOP, ROWS } from '../data/arena';
 import { CARDS, RAGE_MULT, TOWER_SPELL_MULT, levelMult } from '../data/cards';
-import { UNITS } from '../data/units';
+import { ARMOR_MIN, UNITS } from '../data/units';
 import { addEntity, isTower, laneOf } from './state';
 import type { CardId, Entity, Side, State, UnitDef } from './types';
 
@@ -73,6 +73,11 @@ export function waypoint(s: State, e: Entity, tx: number, ty: number): [number, 
 
 export const damageOf = (e: Entity): number => UNITS[e.u].dmg * e.pow;
 
+export const armored = (o: Entity, dmg: number): number => {
+  const a = UNITS[o.u].armor;
+  return a ? Math.max(dmg * ARMOR_MIN, dmg - a) : dmg;
+};
+
 export function strike(
   s: State,
   side: Side,
@@ -87,13 +92,13 @@ export function strike(
     for (const o of s.ents) {
       if (o.side === side || o.hp <= 0 || (UNITS[o.u].air && !hitsAir)) continue;
       if (Math.hypot(o.x - x, o.y - y) <= splash + UNITS[o.u].r) {
-        o.hp -= dmg;
+        o.hp -= armored(o, dmg);
         o.fl = 0.12;
       }
     }
     s.fx.push({ k: 'boom', x, y, r: splash, t: 0, d: 0.35, c: side === 'p' ? '255,140,40' : '182,255,74' });
   } else if (target) {
-    target.hp -= dmg;
+    target.hp -= armored(target, dmg);
     target.fl = 0.12;
   }
 }
