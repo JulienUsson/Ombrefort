@@ -11,7 +11,8 @@ export function fight(over: Partial<FightSetup> = {}): State {
     kind: 'combat',
     deck: deckOf(STARTER_DECK),
     relics: [],
-    towers: [UNITS.tower.hp, UNITS.tower.hp, UNITS.king.hp],
+    keep: UNITS.king.hp,
+    layout: 0,
     ...over,
   });
 }

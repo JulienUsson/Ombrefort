@@ -8,11 +8,13 @@ export {
   handSize,
   isKeep,
   isTower,
+  keepHp,
   laneOf,
-  placeEnemy,
+  lanesFor,
+  placeKeep,
   relicMods,
-  towerHp,
-  towersStanding,
+  setLayout,
+  towersLeft,
 } from './state';
 export { makeWaves, nextWave, startAssault } from './waves';
 export { step, advance, manaRate, TICK } from './step';

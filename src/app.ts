@@ -10,7 +10,7 @@ import {
   openForge,
   openPurge,
   purgeCard,
-  repairTowers,
+  repairKeep,
   sealPact,
   startFight,
   takeCard,
@@ -163,7 +163,7 @@ export class App {
         takeCard(run, (arg || null) as CardId | null);
         break;
       case 'repair':
-        repairTowers(run);
+        repairKeep(run);
         break;
       case 'forge':
         openForge(run);

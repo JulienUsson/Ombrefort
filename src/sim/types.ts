@@ -2,7 +2,7 @@ export type Side = 'p' | 'e';
 export type TroopId = 'lancier' | 'archere' | 'golem' | 'mage' | 'luciole' | 'baliste' | 'bombardier' | 'faucon';
 export type EnemyId = 'rodeur' | 'chauve' | 'cracheur' | 'brute' | 'belier' | 'colosse';
 export type GroupEnemyId = Exclude<EnemyId, 'colosse'>;
-export type TowerId = 'tower' | 'king' | 'obelisk' | 'coeur';
+export type TowerId = 'king' | 'obelisk';
 export type UnitId = TroopId | EnemyId | TowerId;
 export type CardId =
   | 'lance'
@@ -111,7 +111,13 @@ export interface SpawnGroup {
   t: number;
   u: EnemyId;
   n: number;
+  ln: number;
+}
+
+export interface Lane {
   x: number;
+  min: number;
+  max: number;
 }
 
 export interface DelayedSpell {
@@ -138,8 +144,6 @@ export interface Mods {
   regen: number;
 }
 
-export type TowerHp = [number | null, number | null, number];
-
 export interface State {
   phase: Phase;
   paused: boolean;
@@ -157,6 +161,8 @@ export interface State {
   fx: Fx[];
   del: DelayedSpell[];
   ruins: Ruin[];
+  lanes: Lane[];
+  layout: string;
   deck: CardInst[];
   hand: number[];
   cyc: number[];
@@ -174,5 +180,6 @@ export interface FightSetup {
   kind: FightKind;
   deck: CardInst[];
   relics: RelicId[];
-  towers: TowerHp;
+  keep: number;
+  layout: number;
 }

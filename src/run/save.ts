@@ -1,9 +1,10 @@
+import { UNITS } from '../data/units';
 import { deckCapacity, mergeDuplicates } from './run';
 import type { CardInst, State } from '../sim';
 import type { Run } from './types';
 
-const KEY = 'ombrefort.save.v5';
-const LEGACY_KEYS = ['ombrefort.save.v4', 'ombrefort.save.v3', 'ombrefort.save.v2', 'ombrefort.save.v1'];
+const KEY = 'ombrefort.save.v6';
+const LEGACY_KEYS = ['ombrefort.save.v5', 'ombrefort.save.v4', 'ombrefort.save.v3', 'ombrefort.save.v2', 'ombrefort.save.v1'];
 const BEST_KEY = 'ombrefort.best.v1';
 
 export interface Save {
@@ -22,11 +23,13 @@ function storage(): Storage | null {
 type Legacy = Record<string, unknown> & { version?: number; cards?: unknown; deck?: unknown; reward?: Record<string, unknown> | null };
 
 const clean = (run: Legacy, cards: CardInst[], deck: number[]): Run => {
-  const { items: _items, reward, ...rest } = run;
+  const { items: _items, towers, reward, ...rest } = run;
+  const old = Array.isArray(towers) ? Number(towers[2]) : NaN;
   const strip = cards.map(({ item: _item, ...c }: CardInst & { item?: unknown }) => c);
   return {
     ...(rest as unknown as Run),
-    version: 5,
+    version: 6,
+    keep: Number.isFinite(old) ? Math.max(1, Math.min(UNITS.king.hp, old)) : UNITS.king.hp,
     cards: strip,
     deck,
     reward: reward ? { relics: (reward.relics as Run['relics']) ?? [], cards: (reward.cards as CardInst['key'][]) ?? [] } : null,
@@ -42,10 +45,10 @@ export function migrate(data: { run: unknown; fight: State | null }): Save | nul
 function upgrade(data: { run: unknown; fight: State | null }): Save | null {
   const run = data.run as Legacy | null;
   if (!run || typeof run !== 'object') return null;
-  if (run.version === 5) return Array.isArray(run.cards) ? { run: run as unknown as Run, fight: data.fight } : null;
-  if (run.version === 4 || run.version === 3 || run.version === 2) {
+  if (run.version === 6) return Array.isArray(run.cards) ? { run: run as unknown as Run, fight: data.fight } : null;
+  if (run.version && run.version >= 2 && run.version <= 5) {
     if (!Array.isArray(run.cards) || !Array.isArray(run.deck)) return null;
-    return { run: clean(run, run.cards as CardInst[], run.deck as number[]), fight: run.version === 2 ? null : data.fight };
+    return { run: clean(run, run.cards as CardInst[], run.deck as number[]), fight: null };
   }
   if (run.version !== 1 || !Array.isArray(run.deck)) return null;
   const cards = run.deck as CardInst[];

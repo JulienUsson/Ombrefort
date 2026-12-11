@@ -15,10 +15,8 @@ export const UNITS: Record<UnitId, UnitDef> = {
   chauve: { hp: 110, dmg: 40, rng: 0.7, spd: 1.9, hit: 0.9, r: 0.35, air: true, hitsAir: true },
   belier: { hp: 950, dmg: 210, rng: 0.9, spd: 1.2, hit: 1.5, r: 0.7, buildingsOnly: true },
   colosse: { hp: 4200, dmg: 260, rng: 1.3, spd: 0.55, hit: 2, r: 1.15, splash: 1.2 },
-  tower: { hp: 1100, dmg: 60, rng: 7, spd: 0, hit: 0.8, r: 1.3, hitsAir: true, proj: true, building: true },
-  king: { hp: 2000, dmg: 80, rng: 7.5, spd: 0, hit: 1, r: 1.6, hitsAir: true, proj: true, building: true },
-  obelisk: { hp: 1150, dmg: 42, rng: 6.5, spd: 0, hit: 0.9, r: 1.3, hitsAir: true, proj: true, building: true },
-  coeur: { hp: 1400, dmg: 60, rng: 7, spd: 0, hit: 1, r: 1.6, hitsAir: true, proj: true, building: true },
+  king: { hp: 4200, dmg: 150, rng: 8.5, spd: 0, hit: 0.8, r: 1.6, hitsAir: true, proj: true, building: true },
+  obelisk: { hp: 1300, dmg: 42, rng: 6, spd: 0, hit: 0.9, r: 1.3, hitsAir: true, proj: true, building: true },
 };
 
 export const ENEMY_NAMES: Record<EnemyId, string> = {
@@ -44,6 +42,8 @@ export const ENEMY_DMG_PER_FLOOR = 0.04;
 export const ELITE_HP_MULT = 1.15;
 export const WAVE_BASE = 4;
 export const WAVE_PER_FLOOR = 1.8;
+export const LANE_BUDGET: Record<number, number> = { 1: 0.35, 2: 1, 3: 1 };
+export const TOWER_COUNT_HP: Record<number, number> = { 2: 1, 3: 0.7, 4: 0.55 };
 export const WAVE_GROWTH = 0.05;
 export const FALLEN_LANE_SHARE = 0.5;
 export const GROUP_GAP = { base: 3.8, perFloor: 0.15, min: 1.6 } as const;

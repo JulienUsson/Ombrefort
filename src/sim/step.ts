@@ -1,7 +1,8 @@
-import { BRIDGES, MANA_MAX, MANA_SECONDS, PROJECTILE_SPEED, SPAWN_Y, TIDE_FLOOR, TIDE_MULT, WAVE_LULL } from '../data/arena';
+import { MANA_MAX, MANA_SECONDS, PROJECTILE_SPEED, SPAWN_ZONE, TIDE_FLOOR, TIDE_MULT, WAVE_LULL } from '../data/arena';
 import { FALLEN_LANE_SHARE, UNITS } from '../data/units';
 import { castSpell, separate, strike, think } from './combat';
-import { addEntity, isTower, laneOf } from './state';
+import { rand } from './rng';
+import { addEntity, isTower } from './state';
 import type { Entity, SpawnGroup, State } from './types';
 import { nextWave, startAssault } from './waves';
 
@@ -11,12 +12,16 @@ export const manaRate = (s: State): number =>
   (s.mods.regen * (s.floor >= TIDE_FLOOR ? TIDE_MULT : 1)) / MANA_SECONDS;
 
 function spawn(s: State, g: SpawnGroup): void {
-  const ln = laneOf(g.x);
-  const x = BRIDGES[ln as 0 | 1] ?? g.x;
-  const guarded = s.ents.some((e) => e.u === 'obelisk' && e.ln === ln && e.hp > 0);
+  const ln = s.lanes[g.ln] ? g.ln : 0;
+  const lane = s.lanes[ln];
+  if (!lane) return;
+  const guarded = s.ents.some((e) => e.u === 'obelisk' && (e.ln === ln || e.ln < 0) && e.hp > 0);
   const n = guarded || g.u === 'colosse' ? g.n : Math.ceil(g.n * FALLEN_LANE_SHARE);
+  const x = lane.min + SPAWN_ZONE.edge + rand(s) * Math.max(0, lane.max - lane.min - 2 * SPAWN_ZONE.edge);
+  const y = SPAWN_ZONE.top + rand(s) * (SPAWN_ZONE.bottom - SPAWN_ZONE.top);
+  s.fx.push({ k: 'puff', x, y, r: 1.2, t: 0, d: 0.6, c: '90,40,130' });
   for (let i = 0; i < n; i++) {
-    const e = addEntity(s, g.u, 'e', x + (i - (n - 1) / 2) * 0.8, SPAWN_Y + (i % 2) * 0.5);
+    const e = addEntity(s, g.u, 'e', x + (i - (n - 1) / 2) * 0.8, y + (i % 2) * 0.5);
     e.ln = ln;
   }
 }
@@ -77,7 +82,7 @@ export function step(s: State, dt: number): void {
     s.fx.push({ k: 'puff', x: e.x, y: e.y, r: UNITS[e.u].r, t: 0, d: 0.5, c: e.side === 'e' ? '60,40,80' : '230,230,230' });
     if (isTower(e.u)) s.ruins.push({ x: e.x, y: e.y, r: UNITS[e.u].r });
     if (e.u === 'king') s.phase = 'over';
-    else if (e.u === 'coeur' && s.phase !== 'over') conquer(s);
+    else if (e.u === 'obelisk' && s.phase !== 'over' && !s.ents.some((o) => o.u === 'obelisk' && o.hp > 0)) conquer(s);
   }
   s.ents = s.ents.filter((e) => !e.dead);
   if (s.phase !== 'play' || s.q.length) return;

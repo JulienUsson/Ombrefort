@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CARDS, MAX_LEVEL, STARTER_DECK } from '../src/data/cards';
 import { BOSS_FLOORS, FLOORS, MIN_DECK } from '../src/data/run';
+import { LAYOUTS } from '../src/data/layouts';
 import { UNITS } from '../src/data/units';
 import {
   addCard,
@@ -16,7 +17,8 @@ import {
   openPurge,
   pactCost,
   purgeCard,
-  repairTowers,
+  layoutFor,
+  repairKeep,
   rollDoors,
   sealPact,
   takeCard,
@@ -27,7 +29,7 @@ import {
 } from '../src/run/run';
 import { migrate } from '../src/run/save';
 import type { Run } from '../src/run/types';
-import { type State, TICK, canAct, cardOf, playCard, rand, step } from '../src/sim';
+import { type State, TICK, canAct, cardOf, isTower, playCard, rand, step } from '../src/sim';
 
 function winFight(run: Run, fight: State | null): void {
   if (!fight) throw new Error('no fight');
@@ -76,20 +78,31 @@ describe('run', () => {
     expect(run.screen).toBe('map');
   });
 
-  it('carries tower damage from one floor to the next', () => {
+  it('carries keep damage from one floor to the next', () => {
     const run = newRun(4);
     const fight = enterRoom(run, 0);
     if (!fight) throw new Error('no fight');
-    const left = fight.ents.find((e) => e.u === 'tower');
-    if (!left) throw new Error('no tower');
-    left.hp = 0;
-    step(fight, TICK);
+    const king = fight.ents.find((e) => e.u === 'king');
+    if (!king) throw new Error('no keep');
+    king.hp = 1234;
     winFight(run, fight);
-    expect(run.towers[0]).toBeNull();
-    expect(run.towers[1]).toBe(UNITS.tower.hp);
+    expect(run.keep).toBe(1234);
     takeCard(run, null);
     const next = enter(run, 'combat');
-    expect(next?.ents.filter((e) => e.u === 'tower')).toHaveLength(1);
+    expect(next?.ents.find((e) => e.u === 'king')?.hp).toBe(1234);
+    expect(next?.ents.filter((e) => e.side === 'p' && isTower(e.u))).toHaveLength(1);
+  });
+
+  it('picks a layout unlocked for the floor, the same one on every retry', () => {
+    for (let floor = 1; floor <= FLOORS; floor++) {
+      for (let seed = 1; seed <= 20; seed++) {
+        const i = layoutFor(seed, floor);
+        expect(LAYOUTS[i]?.from).toBeLessThanOrEqual(floor);
+        expect(layoutFor(seed, floor)).toBe(i);
+      }
+    }
+    const seen = new Set(Array.from({ length: 60 }, (_, seed) => layoutFor(seed, FLOORS)));
+    expect(seen.size).toBeGreaterThan(3);
   });
 
   it('gives a relic, then a card after an elite', () => {
@@ -126,14 +139,18 @@ describe('run', () => {
     }
   });
 
-  it('repairs towers and rebuilds destroyed ones at the campfire', () => {
+  it('repairs the keep at the campfire', () => {
     const run = newRun(7);
-    run.towers = [null, 1600, 1000];
+    run.keep = 1000;
     enter(run, 'camp');
     expect(run.screen).toBe('camp');
-    repairTowers(run);
-    expect(run.towers).toEqual([UNITS.tower.hp / 2, UNITS.tower.hp, 1000 + UNITS.king.hp / 2]);
+    repairKeep(run);
+    expect(run.keep).toBe(1000 + UNITS.king.hp / 2);
     expect(run.screen).toBe('map');
+    run.keep = UNITS.king.hp - 10;
+    run.screen = 'camp';
+    repairKeep(run);
+    expect(run.keep).toBe(UNITS.king.hp);
   });
 
   it('upgrades a card at the forge up to the max level', () => {
@@ -172,12 +189,12 @@ describe('run', () => {
     const run = newRun(10);
     enter(run, 'altar');
     sealPact(run);
-    expect(run.towers[2]).toBe(UNITS.king.hp - pactCost());
+    expect(run.keep).toBe(UNITS.king.hp - pactCost());
     expect(run.screen).toBe('reward');
     takeRelic(run, run.reward?.relics[0] ?? null);
     expect(run.relics).toHaveLength(1);
     expect(run.screen).toBe('map');
-    run.towers = [run.towers[0], run.towers[1], pactCost()];
+    run.keep = pactCost();
     enter(run, 'altar');
     sealPact(run);
     expect(run.screen).toBe('altar');
@@ -277,22 +294,24 @@ describe('run', () => {
     const old: Record<string, unknown> = { ...v1, version: 1, deck: cards, floor: 1, screen: 'fight' };
     delete old.cards;
     const save = migrate({ run: old as never, fight: {} as never });
-    expect(save?.run.version).toBe(5);
+    expect(save?.run.version).toBe(6);
     expect(save?.run.cards).toHaveLength(5);
     expect(save?.run.deck).toHaveLength(4);
     expect(save?.fight).toBeNull();
   });
 
-  it('drops the items of version 4 saves and keeps the fight', () => {
+  it('turns older saves into one keep, without items, and restarts their fight', () => {
     const run = newRun(35) as unknown as Record<string, unknown>;
     const cards = (run.cards as Record<string, unknown>[]).map((c, i) => (i === 0 ? { ...c, item: 'siege' } : c));
     const fight = { phase: 'play' } as never;
-    const save = migrate({ run: { ...run, version: 4, cards, items: ['garde'], reward: { relics: [], items: ['chasse'], cards: ['golem'] } }, fight });
-    expect(save?.run.version).toBe(5);
+    const save = migrate({ run: { ...run, version: 4, towers: [null, 800, 1500], cards, items: ['garde'], reward: { relics: [], items: ['chasse'], cards: ['golem'] } }, fight });
+    expect(save?.run.version).toBe(6);
     expect(save?.run).not.toHaveProperty('items');
     expect(save?.run.cards.some((c) => 'item' in c)).toBe(false);
     expect(save?.run.reward).toEqual({ relics: [], cards: ['golem'] });
-    expect(save?.fight).toBe(fight);
+    expect(save?.fight).toBeNull();
+    expect(save?.run.keep).toBe(1500);
+    expect(save?.run).not.toHaveProperty('towers');
   });
 
   it('fuses a card won twice into the copy already owned', () => {
@@ -370,7 +389,7 @@ describe('run', () => {
           if (run.reward?.relics.length) takeRelic(run, run.reward.relics[0] ?? null);
           else takeCard(run, run.reward?.cards[0] ?? null);
         } else if (run.screen === 'camp') {
-          repairTowers(run);
+          repairKeep(run);
         } else {
           nextFloor(run);
         }

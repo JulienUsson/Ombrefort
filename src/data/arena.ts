@@ -3,24 +3,11 @@ export const ROWS = 30;
 export const RIVER_TOP = 14;
 export const RIVER_BOTTOM = 16;
 export const RIVER_MID = (RIVER_TOP + RIVER_BOTTOM) / 2;
-export const BRIDGES = [3.5, 14.5] as const;
 export const DEPLOY_MIN_Y = RIVER_BOTTOM + 1;
-export const SIDE_TOWERS = [
-  { x: 3.5, y: 23.5 },
-  { x: 14.5, y: 23.5 },
-] as const;
-export const KING_POS = { x: 9, y: 27.3 } as const;
-export const ENEMY_TOWERS = [
-  { x: 3.5, y: 6.5 },
-  { x: 14.5, y: 6.5 },
-] as const;
-export const ENEMY_KEEP = { x: 9, y: 2.7 } as const;
-export const SPAWN_Y = 8.9;
-export const LANE_SPREAD = 3.4;
-export const LANES = [
-  { min: 0.3, max: BRIDGES[0] + LANE_SPREAD },
-  { min: BRIDGES[1] - LANE_SPREAD, max: COLS - 0.3 },
-] as const;
+export const KING_POS = { x: 9, y: 26.5 } as const;
+export const ENEMY_ROW_Y = 4;
+export const SPAWN_ZONE = { top: 2, bottom: RIVER_TOP - 2, edge: 1 } as const;
+export const LANE_EDGE = 0.3;
 export const MANA_MAX = 10;
 export const MANA_START = 6;
 export const MANA_SECONDS = 2.6;
