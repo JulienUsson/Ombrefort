@@ -51,7 +51,7 @@ function frame(now: number): void {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   clock += dt;
-  acc += dt;
+  acc += dt * app.speed;
   while (acc >= TICK) {
     app.tick(TICK);
     acc -= TICK;

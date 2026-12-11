@@ -10,6 +10,7 @@ const KEY = 'ombrefort.save.v12';
 const LEGACY_KEYS = ['ombrefort.save.v11', 'ombrefort.save.v10', 'ombrefort.save.v9', 'ombrefort.save.v8', 'ombrefort.save.v7', 'ombrefort.save.v6', 'ombrefort.save.v5', 'ombrefort.save.v4', 'ombrefort.save.v3', 'ombrefort.save.v2', 'ombrefort.save.v1'];
 const BEST_KEY = 'ombrefort.best.v1';
 const PROFILE_KEY = 'ombrefort.profile.v1';
+const FAST_KEY = 'ombrefort.fast.v1';
 
 export interface Save {
   run: Run;
@@ -154,6 +155,22 @@ export function loadProfile(): Profile {
 export function writeProfile(profile: Profile): void {
   try {
     storage()?.setItem(PROFILE_KEY, JSON.stringify(profile));
+  } catch {
+    return;
+  }
+}
+
+export function loadFast(): boolean {
+  try {
+    return storage()?.getItem(FAST_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function writeFast(fast: boolean): void {
+  try {
+    storage()?.setItem(FAST_KEY, fast ? '1' : '0');
   } catch {
     return;
   }

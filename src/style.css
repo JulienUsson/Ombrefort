@@ -104,7 +104,7 @@ p.gold{display:block;width:max-content;margin:0 auto 8px}
 .price{font:16px "Lilita One",sans-serif;color:#8a6410}
 .opt .price{color:#ffe08a}
 .map{position:relative;margin:6px 0 12px;background:rgba(0,0,0,.18);border-radius:14px}
-.map svg{position:absolute;inset:0;width:100%;height:100%}
+.map>svg{position:absolute;inset:0;width:100%;height:100%}
 .map line{stroke:rgba(255,255,255,.22);stroke-width:2;stroke-dasharray:4 4;vector-effect:non-scaling-stroke}
 .map line.walked{stroke:var(--gold);stroke-dasharray:none;stroke-width:3}
 .map i{position:absolute;left:8px;transform:translateY(-50%);font:800 12px Nunito,sans-serif;font-style:normal;opacity:.45}
@@ -137,7 +137,7 @@ button.node.open{border-color:var(--gold);background:#3d5a45;animation:pulse 1.2
 .relics span{background:#2b5a3b;border-radius:99px;padding:3px 10px;font-size:13px}
 @media(min-width:1000px){#side{display:block}}
 @media(max-width:460px){#kc{display:none}.hb{padding:0 10px}h1{font-size:22px}}
-@media(max-width:420px){.pill{padding:3px 9px;font-size:13px}#hand{grid-template-columns:40px repeat(4,minmax(0,1fr));gap:6px}#nx img{width:36px;height:36px}#nx span{display:none}.card,.slot{min-height:84px}.card{font-size:12px}#ovs{padding:16px}.tiles{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}.tiles.duo{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){header{gap:6px}h1{font-size:20px;margin:0}.hb{padding:0 8px}.pill{padding:3px 8px;font-size:13px}#hand{grid-template-columns:40px repeat(4,minmax(0,1fr));gap:6px}#nx img{width:36px;height:36px}#nx span{display:none}.card,.slot{min-height:84px}.card{font-size:12px}#ovs{padding:16px}.tiles{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}.tiles.duo{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){.card{transition:none}}
 .asc{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:14px}
 .asc .btn{min-width:44px;padding:6px 0;font-size:22px}

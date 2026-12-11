@@ -24,6 +24,7 @@ export class Hud {
   private readonly kills = el('#kc');
   private readonly deckB = el('#deckB');
   private readonly pause = el('#pauseB');
+  private readonly speedB = el('#speedB');
   private readonly next = el<HTMLImageElement>('#nx img');
   private readonly overlay = el('#ov');
   private readonly panel = el('#ovs');
@@ -43,6 +44,9 @@ export class Hud {
     setText(this.deckB, run ? `Deck ${run.deck.length}/${deckCapacity(run)}` : 'Deck');
     this.pause.hidden = !fight || (fight.phase !== 'play' && fight.phase !== 'between');
     setText(this.pause, fight?.paused ? 'Reprendre' : 'Pause');
+    this.speedB.hidden = this.pause.hidden;
+    setText(this.speedB, app.fast ? '×2' : '×1');
+    this.speedB.setAttribute('aria-pressed', String(app.fast));
     if (fight) this.updateFight(fight);
     this.updateOverlay(app);
     this.updateSide(app);

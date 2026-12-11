@@ -29,7 +29,7 @@ export const UNITS: Record<UnitId, UnitDef> = {
   larve: { hp: 55, dmg: 24, rng: 0.6, spd: 1.8, hit: 0.8, r: 0.28 },
   mortier: { hp: 300, dmg: 110, rng: 7, spd: 0.7, hit: 3, r: 0.5, proj: true, splash: 1.3 },
   colosse: { hp: 4200, dmg: 260, rng: 1.3, spd: 0.55, hit: 2, r: 1.15, splash: 1.2 },
-  king: { hp: 4200, dmg: 150, rng: 8.5, spd: 0, hit: 0.8, r: 1.6, hitsAir: true, proj: true, building: true },
+  king: { hp: 4200, dmg: 105, rng: 8.5, spd: 0, hit: 0.8, r: 1.6, hitsAir: true, proj: true, building: true },
   obelisk: { hp: 1100, dmg: 42, rng: 6, spd: 0, hit: 0.9, r: 1.3, hitsAir: true, proj: true, building: true },
 };
 
