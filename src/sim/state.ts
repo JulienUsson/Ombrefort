@@ -2,6 +2,7 @@ import { AMPLE_MANA, ASSAULT_DELAY, COLS, ENEMY_ROW_Y, KING_POS, LANE_EDGE, MANA
 import { CARDS } from '../data/cards';
 import { FIRST_LAYOUT, LAYOUTS, SHARED_TOWER } from '../data/layouts';
 import { MAX_HAND } from '../data/run';
+import { ASC_FX } from '../data/meta';
 import { ELITE_HP_MULT, ENEMY_DMG_PER_FLOOR, ENEMY_HP_PER_FLOOR, STRUCTURE_HP_PER_FLOOR, TOWER_COUNT_HP, UNITS } from '../data/units';
 import { normalizeSeed, shuffle } from './rng';
 import type { CardId, CardInst, Entity, FightSetup, Lane, Mods, RelicId, Side, State, TowerId, UnitId } from './types';
@@ -67,8 +68,8 @@ export function addEntity(s: State, u: UnitId, side: Side, x: number, y: number,
   let pow = 1;
   if (side === 'e') {
     const perFloor = isTower(u) ? STRUCTURE_HP_PER_FLOOR : ENEMY_HP_PER_FLOOR;
-    hpMult = (1 + perFloor * (s.floor - 1)) * (s.kind === 'elite' ? ELITE_HP_MULT : 1);
-    pow = 1 + ENEMY_DMG_PER_FLOOR * (s.floor - 1);
+    hpMult = (1 + perFloor * (s.floor - 1)) * (s.kind === 'elite' ? ELITE_HP_MULT : 1) * ((s.asc ?? 0) >= 1 && !isTower(u) ? ASC_FX.enemyHp : 1);
+    pow = (1 + ENEMY_DMG_PER_FLOOR * (s.floor - 1)) * ((s.asc ?? 0) >= 5 ? ASC_FX.enemyDmg : 1);
   } else if (isTower(u)) {
     pow = s.mods.tdmg;
   } else {
@@ -140,6 +141,7 @@ export function createFight(setup: FightSetup): State {
   s.kind = setup.kind;
   s.mods = relicMods(setup.relics);
   s.relics = [...setup.relics];
+  if (setup.asc) s.asc = setup.asc;
   s.mana = MANA_START + (setup.relics.includes('ample') ? AMPLE_MANA : 0);
   s.deck = setup.deck.map((c) => ({ ...c }));
   const order = shuffle(s, s.deck.map((c) => c.uid));

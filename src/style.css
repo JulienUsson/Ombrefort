@@ -139,3 +139,9 @@ button.node.open{border-color:var(--gold);background:#3d5a45;animation:pulse 1.2
 @media(max-width:460px){#kc{display:none}.hb{padding:0 10px}h1{font-size:22px}}
 @media(max-width:420px){.pill{padding:3px 9px;font-size:13px}#hand{grid-template-columns:40px repeat(4,minmax(0,1fr));gap:6px}#nx img{width:36px;height:36px}#nx span{display:none}.card,.slot{min-height:84px}.card{font-size:12px}#ovs{padding:16px}.tiles{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}.tiles.duo{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){.card{transition:none}}
+.asc{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:14px}
+.asc .btn{min-width:44px;padding:6px 0;font-size:22px}
+.asc span{font:20px/1 "Lilita One",sans-serif}
+#ovs p.unlock{font-weight:800;color:var(--rare);margin-top:6px}
+.rlist li.locked{opacity:.55}
+.rlist li.locked em{background:#555}

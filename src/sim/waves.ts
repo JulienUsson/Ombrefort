@@ -1,3 +1,4 @@
+import { ASC_FX } from '../data/meta';
 import { FLOORS } from '../data/run';
 import { GROUP_GAP, GROUPS, LANE_BUDGET, OVERTIME, WAVE_BASE, WAVE_GROWTH, WAVE_PER_FLOOR, WAVE_SHAPES } from '../data/units';
 import { pickOne, rand } from './rng';
@@ -23,7 +24,7 @@ function makeWave(s: State, budget: number, opening: GroupEnemyId[], bosses: num
 
 const floorBase = (s: State): number => WAVE_BASE + s.floor * WAVE_PER_FLOOR;
 
-const waveBase = (s: State): number => floorBase(s) * (LANE_BUDGET[s.lanes.length] ?? 1);
+const waveBase = (s: State): number => floorBase(s) * (LANE_BUDGET[s.lanes.length] ?? 1) * ((s.asc ?? 0) >= 8 ? ASC_FX.waves : 1);
 
 export function nextWave(s: State): SpawnGroup[] {
   const scripted = s.waves.shift();
@@ -43,7 +44,7 @@ export function makeWaves(s: State): SpawnGroup[][] {
   return shape.map((mult, i) => {
     const last = i === shape.length - 1;
     const opening = s.kind === 'elite' && i > 0 ? [heavy()] : [];
-    const bosses = s.kind === 'boss' && last ? (f >= FLOORS ? 2 : 1) : 0;
+    const bosses = s.kind === 'boss' && last ? (f >= FLOORS || (s.asc ?? 0) >= 10 ? 2 : 1) : 0;
     return makeWave(s, base * mult, opening, bosses);
   });
 }

@@ -1,19 +1,22 @@
-import { CARDS, CARD_IDS, RELIC_IDS } from '../data/cards';
+import { CARDS } from '../data/cards';
 import { EVENTS, EVENT_FX } from '../data/events';
 import { MIN_DECK, REWARD_CHOICES, SHOP } from '../data/run';
 import { UNITS } from '../data/units';
 import { type State, pickOne, rand, shuffle } from '../sim';
-import { addCard, canPurge, copiesFor, deckCards, maxedCard, purgePrice, startFight } from './run';
+import { cardPool, relicPool } from './meta';
+import { addCard, canPurge, copiesFor, deckCards, maxedCard, priceMult, purgePrice, startFight } from './run';
 import type { Run } from './types';
 
-export const cardPrice = (key: keyof typeof CARDS): number => (CARDS[key].rarity === 'rare' ? SHOP.rare : SHOP.common);
+export const cardPrice = (run: Run, key: keyof typeof CARDS): number => Math.round((CARDS[key].rarity === 'rare' ? SHOP.rare : SHOP.common) * priceMult(run));
 
-export const healPrice = (): number => SHOP.heal;
+export const relicPrice = (run: Run): number => Math.round(SHOP.relic * priceMult(run));
+
+export const healPrice = (run: Run): number => Math.round(SHOP.heal * priceMult(run));
 
 export function buyCard(run: Run, key: keyof typeof CARDS): boolean {
   const shop = run.shop;
-  if (run.screen !== 'shop' || !shop?.cards.includes(key) || shop.sold.includes(key) || run.gold < cardPrice(key)) return false;
-  run.gold -= cardPrice(key);
+  if (run.screen !== 'shop' || !shop?.cards.includes(key) || shop.sold.includes(key) || run.gold < cardPrice(run, key)) return false;
+  run.gold -= cardPrice(run, key);
   shop.sold.push(key);
   addCard(run, key);
   return true;
@@ -21,8 +24,8 @@ export function buyCard(run: Run, key: keyof typeof CARDS): boolean {
 
 export function buyRelic(run: Run, id: Run['relics'][number]): boolean {
   const shop = run.shop;
-  if (run.screen !== 'shop' || !shop?.relics.includes(id) || shop.sold.includes(id) || run.gold < SHOP.relic) return false;
-  run.gold -= SHOP.relic;
+  if (run.screen !== 'shop' || !shop?.relics.includes(id) || shop.sold.includes(id) || run.gold < relicPrice(run)) return false;
+  run.gold -= relicPrice(run);
   shop.sold.push(id);
   run.relics.push(id);
   return true;
@@ -30,8 +33,8 @@ export function buyRelic(run: Run, id: Run['relics'][number]): boolean {
 
 export function buyHeal(run: Run): boolean {
   const shop = run.shop;
-  if (run.screen !== 'shop' || !shop || shop.sold.includes('heal') || run.gold < healPrice() || run.keep >= UNITS.king.hp) return false;
-  run.gold -= healPrice();
+  if (run.screen !== 'shop' || !shop || shop.sold.includes('heal') || run.gold < healPrice(run) || run.keep >= UNITS.king.hp) return false;
+  run.gold -= healPrice(run);
   shop.sold.push('heal');
   run.keep = Math.min(UNITS.king.hp, run.keep + UNITS.king.hp * SHOP.healShare);
   return true;
@@ -40,7 +43,7 @@ export function buyHeal(run: Run): boolean {
 export const canShopPurge = (run: Run): boolean =>
   !!run.shop && !run.shop.sold.includes('purge') && canPurge(run) && run.gold >= purgePrice(run);
 
-const freeRelics = (run: Run) => RELIC_IDS.filter((r) => !run.relics.includes(r));
+const freeRelics = (run: Run) => relicPool(run).filter((r) => !run.relics.includes(r));
 
 export function eventOptions(run: Run): Array<{ id: string; label: string; desc: string; ok: boolean }> {
   if (!run.event) return [];
@@ -73,7 +76,7 @@ const loseCard = (run: Run, uid: number): void => {
   run.deck = run.deck.filter((u) => u !== uid);
 };
 
-const rareTroops = () => CARD_IDS.filter((k) => CARDS[k].rarity === 'rare' && CARDS[k].kind === 'troop');
+const rareTroops = (run: Run) => cardPool(run).filter((k) => CARDS[k].rarity === 'rare' && CARDS[k].kind === 'troop');
 
 export function resolveEvent(run: Run, id: string): State | null {
   const ev = run.event;
@@ -82,7 +85,7 @@ export function resolveEvent(run: Run, id: string): State | null {
     case 'trade': {
       const lost = pickOne(run, run.cards);
       const owned = (k: keyof typeof CARDS) => run.cards.some((c) => c.key === k && c.uid !== lost.uid);
-      const rares = CARD_IDS.filter((k) => CARDS[k].rarity === 'rare' && !maxedCard(run, k) && k !== lost.key);
+      const rares = cardPool(run).filter((k) => CARDS[k].rarity === 'rare' && !maxedCard(run, k) && k !== lost.key);
       const fresh = rares.filter((k) => !owned(k));
       const got = pickOne(run, run.cards.length <= MIN_DECK && fresh.length ? fresh : rares);
       loseCard(run, lost.uid);
@@ -98,7 +101,7 @@ export function resolveEvent(run: Run, id: string): State | null {
       break;
     }
     case 'free': {
-      const got = pickOne(run, rareTroops());
+      const got = pickOne(run, rareTroops(run));
       addCard(run, got);
       run.ambush = true;
       ev.done = `${CARDS[got].name} rejoint vos rangs. Au loin, des cors sonnent l'alerte.`;
@@ -140,7 +143,7 @@ export function resolveEvent(run: Run, id: string): State | null {
     case 'spell':
     case 'air':
     case 'ground': {
-      const pool = CARD_IDS.filter((k) => {
+      const pool = cardPool(run).filter((k) => {
         const c = CARDS[k];
         if (maxedCard(run, k)) return false;
         if (id === 'spell') return c.kind === 'spell';

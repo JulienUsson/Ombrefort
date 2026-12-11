@@ -1,6 +1,7 @@
 import type { App } from '../app';
 import { CARDS, RELICS, RELIC_IDS, levelMult } from '../data/cards';
 import { EVENTS } from '../data/events';
+import { ASCENSIONS, type Unlock } from '../data/meta';
 import { DECK_GROWTH_EVERY, DRAFT_ROUNDS, FLOORS, FORGE_COPIES, MAX_DECK, MIN_DECK, ROOMS, SHOP } from '../data/run';
 import { GROUPS, SHADOWS, UNITS } from '../data/units';
 import { unitIcon } from '../render/icons';
@@ -21,9 +22,10 @@ import {
   reachable,
   upgradable,
 } from '../run/run';
-import { canShopPurge, cardPrice, eventOptions, healPrice } from '../run/rooms';
+import { ascension, cardsAt, nextUnlock, relicsAt } from '../run/meta';
+import { canShopPurge, cardPrice, eventOptions, healPrice, relicPrice } from '../run/rooms';
 import type { RoomKind, Run } from '../run/types';
-import type { CardId, CardInst, EnemyId, RelicTag, UnitDef, UnitId } from '../sim';
+import type { CardId, CardInst, EnemyId, RelicId, RelicTag, UnitDef, UnitId } from '../sim';
 import { escapeHtml as h } from './dom';
 import type { Install } from './pwa';
 
@@ -99,6 +101,23 @@ const relicChips = (run: Run): string =>
     ? `<h4>Reliques</h4><ul class="rlist">${run.relics.map((r) => `<li><b>${h(RELICS[r].name)}</b><em>${RELICS[r].tag}</em><span>${h(RELICS[r].desc)}</span></li>`).join('')}</ul>`
     : '';
 
+const unlockName = (u: Unlock): string => ('card' in u ? `la carte ${CARDS[u.card].name}` : `la relique ${RELICS[u.relic].name}`);
+
+function shardLine(app: App): string {
+  const p = app.profile;
+  const next = nextUnlock(p.shards);
+  const goal = next ? ` Prochain déblocage à ${next.at} : ${h(unlockName(next))}.` : ' Tout est débloqué.';
+  return `<p class="note shards"><b>${plural(p.shards, 'éclat')}</b>.${goal}</p>`;
+}
+
+function ascPicker(app: App): string {
+  const top = app.profile.ascension;
+  if (!top) return '';
+  const a = app.asc;
+  const info = a ? `<b>${h(ASCENSIONS[a - 1]!.name)}</b> : ${h(ASCENSIONS[a - 1]!.desc)}${a > 1 ? ` Avec les ${a - 1} niveaux précédents.` : ''}` : 'Descente normale.';
+  return `<div class="asc"><button class="btn alt" data-act="asc" data-arg="-1"${a <= 0 ? ' disabled' : ''} aria-label="Baisser l'Ascension">−</button><span>Ascension <b>${a}</b> / ${top}</span><button class="btn alt" data-act="asc" data-arg="1"${a >= top ? ' disabled' : ''} aria-label="Monter l'Ascension">+</button></div><p class="note">${info}</p>`;
+}
+
 function title(app: App, install: Install): string {
   const save = app.saved;
   const resume = save
@@ -110,7 +129,7 @@ function title(app: App, install: Install): string {
       ? '<p class="note">Pour l\'installer : bouton Partager, puis « Sur l\'écran d\'accueil ».</p>'
       : '';
   const best = app.best ? `<p class="note">Record : étage ${app.best} sur ${FLOORS}.</p>` : '';
-  return `<h2 id="ovt">Ombrefort</h2><p>Descendez les ${FLOORS} étages du donjon. Vous choisissez 4 cartes de départ, votre deck grandit à chaque étage, et votre donjon garde ses blessures jusqu'au bout. À chaque étage, abattez toutes les tours d'ombre.</p><div class="acts">${resume}<button class="btn alt" data-act="bestiary">Bestiaire</button>${inst}</div>${best}`;
+  return `<h2 id="ovt">Ombrefort</h2><p>Descendez les ${FLOORS} étages du donjon. Vous choisissez 4 cartes de départ, votre deck grandit à chaque étage, et votre donjon garde ses blessures jusqu'au bout. À chaque étage, abattez toutes les tours d'ombre.</p>${ascPicker(app)}<div class="acts">${resume}<button class="btn alt" data-act="bestiary">Bestiaire</button>${inst}</div>${shardLine(app)}${best}`;
 }
 
 const CARD_ORDER = (Object.keys(CARDS) as CardId[]).sort(
@@ -147,9 +166,9 @@ function beast(img: string, name: string, head: string, desc: string, stats: str
   return `<div class="beast${rare ? ' rare' : ''}"><img src="${img}" alt=""><div><b>${h(name)}</b><span class="lvl">${head}</span><small>${h(desc)}</small><span class="sts">${stats.join('')}</span>${t}</div></div>`;
 }
 
-function troopEntry(icons: Icons, key: CardId): string {
+function troopEntry(icons: Icons, key: CardId, locked: boolean): string {
   const c = CARDS[key];
-  const head = `${c.cost} mana · ${c.rarity === 'rare' ? 'Rare' : 'Commune'}`;
+  const head = `${c.cost} mana · ${c.rarity === 'rare' ? 'Rare' : 'Commune'}${locked ? ' · À débloquer' : ''}`;
   if (c.kind === 'spell') {
     const stats =
       c.effect === 'rage'
@@ -180,20 +199,20 @@ function shadowEntry(u: EnemyId | 'obelisk'): string {
 
 const TAG_ORDER: RelicTag[] = ['Essaim', 'Nécro', 'Sorts', 'Colosses', 'Volants', 'Siège', 'Donjon', 'Général'];
 
-const relicBook = (): string =>
+const relicBook = (open: RelicId[]): string =>
   TAG_ORDER.map(
     (tag) =>
       `<h4>${tag}</h4><ul class="rlist">${RELIC_IDS.filter((r) => RELICS[r].tag === tag)
-        .map((r) => `<li><b>${h(RELICS[r].name)}</b><span>${h(RELICS[r].desc)}</span></li>`)
+        .map((r) => `<li${open.includes(r) ? '' : ' class="locked"'}><b>${h(RELICS[r].name)}</b>${open.includes(r) ? '' : '<em>À débloquer</em>'}<span>${h(RELICS[r].desc)}</span></li>`)
         .join('')}</ul>`,
   ).join('');
 
-function bestiary(icons: Icons, tab: 'troops' | 'shadows' | 'relics'): string {
+function bestiary(icons: Icons, tab: 'troops' | 'shadows' | 'relics', shards: number): string {
   const tabs = `<div class="tabs"><button data-act="bestiary" data-arg="troops"${tab === 'troops' ? ' aria-current="true"' : ''}>Vos troupes</button><button data-act="bestiary" data-arg="shadows"${tab === 'shadows' ? ' aria-current="true"' : ''}>Ombres</button><button data-act="bestiary" data-arg="relics"${tab === 'relics' ? ' aria-current="true"' : ''}>Reliques</button></div>`;
   if (tab === 'relics') {
-    return `<h3 id="ovt">Bestiaire</h3>${tabs}${relicBook()}<p class="note">Les reliques se gagnent sur les élites et le Gardien. Celles d'un même archétype se renforcent entre elles.</p><div class="acts"><button class="btn" data-act="close">Fermer</button></div>`;
+    return `<h3 id="ovt">Bestiaire</h3>${tabs}${relicBook(relicsAt(shards))}<p class="note">Les reliques se gagnent sur les élites, le Gardien et à la boutique. Celles d'un même archétype se renforcent entre elles. Les reliques à débloquer s'obtiennent avec les éclats gagnés en fin de descente.</p><div class="acts"><button class="btn" data-act="close">Fermer</button></div>`;
   }
-  const list = tab === 'troops' ? CARD_ORDER.map((k) => troopEntry(icons, k)).join('') : SHADOW_ORDER.map(shadowEntry).join('');
+  const list = tab === 'troops' ? CARD_ORDER.map((k) => troopEntry(icons, k, !cardsAt(shards).includes(k))).join('') : SHADOW_ORDER.map(shadowEntry).join('');
   const note =
     tab === 'troops'
       ? 'Stats au niveau 1. Chaque niveau ajoute 20 % de PV et de dégâts aux troupes, 25 % aux sorts.'
@@ -271,7 +290,7 @@ function shop(run: Run, icons: Icons): string {
   const sold = (k: string) => s.sold.includes(k);
   const cards = s.cards
     .map((k) => {
-      const price = cardPrice(k);
+      const price = cardPrice(run, k);
       const off = sold(k) || run.gold < price;
       const owned = run.cards.find((c) => c.key === k);
       return tile(icons, k, owned?.lvl ?? 1, `data-act="buy-card" data-arg="${k}"${off ? ' disabled' : ''}`, `<span class="price">${sold(k) ? 'Vendu' : `${price} or`}</span>${owned ? '<span class="tag">Fusion avec votre carte</span>' : ''}`);
@@ -279,13 +298,13 @@ function shop(run: Run, icons: Icons): string {
     .join('');
   const relics = s.relics
     .map((id) => {
-      const off = sold(id) || run.gold < SHOP.relic;
-      return `<button class="opt" data-act="buy-relic" data-arg="${id}"${off ? ' disabled' : ''}><b>${h(RELICS[id].name)} <em class="rtag">${RELICS[id].tag}</em></b><span>${h(RELICS[id].desc)}</span><span class="price">${sold(id) ? 'Vendu' : `${SHOP.relic} or`}</span></button>`;
+      const off = sold(id) || run.gold < relicPrice(run);
+      return `<button class="opt" data-act="buy-relic" data-arg="${id}"${off ? ' disabled' : ''}><b>${h(RELICS[id].name)} <em class="rtag">${RELICS[id].tag}</em></b><span>${h(RELICS[id].desc)}</span><span class="price">${sold(id) ? 'Vendu' : `${relicPrice(run)} or`}</span></button>`;
     })
     .join('');
   const purge = canShopPurge(run);
-  const healOk = !sold('heal') && run.gold >= healPrice() && run.keep < UNITS.king.hp;
-  const services = `<button class="opt" data-act="purge-open"${purge ? '' : ' disabled'}><b>Retirer une carte</b><span>${sold('purge') ? 'Déjà fait ici.' : canPurge(run) ? 'Une carte quitte votre collection.' : `Il faut plus de ${MIN_DECK} cartes.`}</span><span class="price">${purgePrice(run)} or</span></button><button class="opt" data-act="buy-heal"${healOk ? '' : ' disabled'}><b>Réparer le donjon</b><span>Il regagne ${SHOP.healShare * 100} % de ses PV.</span><span class="price">${sold('heal') ? 'Vendu' : `${healPrice()} or`}</span></button>`;
+  const healOk = !sold('heal') && run.gold >= healPrice(run) && run.keep < UNITS.king.hp;
+  const services = `<button class="opt" data-act="purge-open"${purge ? '' : ' disabled'}><b>Retirer une carte</b><span>${sold('purge') ? 'Déjà fait ici.' : canPurge(run) ? 'Une carte quitte votre collection.' : `Il faut plus de ${MIN_DECK} cartes.`}</span><span class="price">${purgePrice(run)} or</span></button><button class="opt" data-act="buy-heal"${healOk ? '' : ' disabled'}><b>Réparer le donjon</b><span>Il regagne ${SHOP.healShare * 100} % de ses PV.</span><span class="price">${sold('heal') ? 'Vendu' : `${healPrice(run)} or`}</span></button>`;
   return `<h3 id="ovt">Boutique</h3><p>Un marchand nain a installé son étal entre deux colonnes. ${purse(run)}</p><h4>Cartes</h4><div class="tiles">${cards}</div><h4>Reliques</h4><div class="opts">${relics || '<p class="note">Plus aucune relique à vendre.</p>'}</div><h4>Services</h4><div class="opts">${services}</div><div class="acts"><button class="btn" data-act="leave">Partir</button></div>`;
 }
 
@@ -372,7 +391,12 @@ function end(app: App, run: Run, won: boolean): string {
   const body = won
     ? `Les ${FLOORS} étages sont tenus, avec ${plural(run.cards.length, 'carte')} et ${plural(run.relics.length, 'relique')}.`
     : `Chute à l'étage ${run.floor} sur ${FLOORS}.`;
-  return `<h2 id="ovt">${head}</h2><p>${body} ${plural(run.kills, 'ombre vaincue', 'ombres vaincues')}.</p><p class="note">Record : étage ${app.best} sur ${FLOORS}.</p><div class="acts"><button class="btn" data-act="new">Nouvelle descente</button><button class="link" data-act="title">Accueil</button></div>`;
+  const c = app.claim;
+  const asc = ascension(run) ? `<p class="note">Ascension ${ascension(run)}.</p>` : '';
+  const gains = c
+    ? `<p class="gold">+${plural(c.gained, 'éclat')}</p>${c.unlocked.map((u) => `<p class="unlock">Débloqué : ${h(unlockName(u))}</p>`).join('')}${c.ascended ? `<p class="unlock">Ascension ${c.profile.ascension} débloquée : ${h(ASCENSIONS[c.profile.ascension - 1]!.name)}</p>` : ''}`
+    : '';
+  return `<h2 id="ovt">${head}</h2><p>${body} ${plural(run.kills, 'ombre vaincue', 'ombres vaincues')}.</p>${asc}${gains}<p class="note">Record : étage ${app.best} sur ${FLOORS}.</p><div class="acts"><button class="btn" data-act="new">Nouvelle descente</button><button class="link" data-act="title">Accueil</button></div>`;
 }
 
 export function overlayKey(app: App): string | null {
@@ -385,7 +409,7 @@ export function overlayKey(app: App): string | null {
 }
 
 export function renderOverlay(app: App, key: string, icons: Icons, install: Install): string {
-  if (app.bestiary) return bestiary(icons, app.bestiary);
+  if (app.bestiary) return bestiary(icons, app.bestiary, app.profile.shards);
   const run = app.run;
   if (key === 'title' || !run) return title(app, install);
   switch (key) {

@@ -20,7 +20,8 @@ import {
   upgradeCard,
 } from './run/run';
 import { buyCard, buyHeal, buyRelic, resolveEvent } from './run/rooms';
-import { type Save, bestFloor, clearSave, loadSave, recordFloor, writeSave } from './run/save';
+import { type Claim, claimRun } from './run/meta';
+import { type Save, bestFloor, clearSave, loadProfile, loadSave, recordFloor, writeProfile, writeSave } from './run/save';
 import type { Run } from './run/types';
 import { type CardId, type RelicId, type State, step, titleScene } from './sim';
 
@@ -52,7 +53,8 @@ export type Action =
   | 'buy-card'
   | 'buy-relic'
   | 'buy-heal'
-  | 'event';
+  | 'event'
+  | 'asc';
 
 export class App {
   run: Run | null = null;
@@ -65,6 +67,10 @@ export class App {
   saved: Save | null = loadSave();
   pick: number | null = null;
   best = bestFloor();
+  profile = loadProfile();
+  asc = this.profile.ascension;
+  claim: Claim | null = null;
+  private claimed: Run | null = null;
   private sinceSave = 0;
 
   get inFight(): boolean {
@@ -112,7 +118,8 @@ export class App {
     const run = this.run;
     switch (action) {
       case 'new':
-        this.run = newRun(Date.now());
+        this.run = newRun(Date.now(), { asc: this.asc, unlock: this.profile.shards });
+        this.claim = null;
         this.fight = null;
         this.saved = null;
         this.deckOpen = false;
@@ -120,6 +127,10 @@ export class App {
       case 'continue':
         this.resume();
         break;
+      case 'asc':
+        this.asc = Math.max(0, Math.min(this.profile.ascension, this.asc + Number(arg)));
+        this.touch();
+        return;
       case 'title':
         this.run = null;
         this.fight = null;
@@ -246,6 +257,13 @@ export class App {
     const run = this.run;
     if (run && (run.screen === 'over' || run.screen === 'victory')) {
       this.best = recordFloor(run.floor);
+      if (this.claimed !== run) {
+        this.claimed = run;
+        this.claim = claimRun(this.profile, run);
+        this.profile = this.claim.profile;
+        if (this.claim.ascended) this.asc = this.profile.ascension;
+        writeProfile(this.profile);
+      }
       clearSave();
     } else {
       this.persist();

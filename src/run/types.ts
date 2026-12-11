@@ -42,7 +42,7 @@ export interface RunEvent {
 }
 
 export interface Run {
-  version: 11;
+  version: 12;
   seed: number;
   floor: number;
   cards: CardInst[];
@@ -65,4 +65,6 @@ export interface Run {
   bounty?: number;
   draft?: CardId[];
   kills: number;
+  asc?: number;
+  unlock?: number;
 }
