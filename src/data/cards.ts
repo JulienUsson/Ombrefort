@@ -63,7 +63,7 @@ export const CARD_IDS = Object.keys(CARDS) as CardId[];
 
 export const STARTER_DECK: readonly CardId[] = ['lance', 'arch', 'lucio', 'meteor'];
 
-export const MAX_LEVEL = 3;
+export const MAX_LEVEL = 5;
 export const TROOP_LEVEL_BONUS = 0.2;
 export const SPELL_LEVEL_BONUS = 0.25;
 

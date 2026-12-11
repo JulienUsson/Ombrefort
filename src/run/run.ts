@@ -100,6 +100,48 @@ export function tapDeckCard(run: Run, pick: number | null, uid: number): number 
   return inDeck && !reserveCards(run).length ? null : uid;
 }
 
+export interface Fusion {
+  key: CardId;
+  keep: number;
+  lose: number;
+  from: [number, number];
+  to: number;
+}
+
+export function fusions(run: Run): Fusion[] {
+  if (run.cards.length <= MIN_DECK) return [];
+  const out: Fusion[] = [];
+  for (const key of new Set(run.cards.map((c) => c.key))) {
+    const copies = run.cards.filter((c) => c.key === key).sort((a, b) => b.lvl - a.lvl || Number(run.deck.includes(b.uid)) - Number(run.deck.includes(a.uid)));
+    const keep = copies.find((c) => c.lvl < MAX_LEVEL);
+    const lose = [...copies].reverse().find((c) => c !== keep);
+    if (!keep || !lose) continue;
+    out.push({ key, keep: keep.uid, lose: lose.uid, from: [keep.lvl, lose.lvl], to: Math.min(MAX_LEVEL, Math.max(keep.lvl, lose.lvl) + 1) });
+  }
+  return out;
+}
+
+export function fuseCards(run: Run, key: CardId): boolean {
+  const f = fusions(run).find((x) => x.key === key);
+  if (!canEditDeck(run) || !f) return false;
+  const keep = run.cards.find((c) => c.uid === f.keep);
+  const lose = run.cards.find((c) => c.uid === f.lose);
+  if (!keep || !lose) return false;
+  keep.lvl = f.to;
+  if (lose.item) {
+    if (keep.item) run.items.push(lose.item);
+    else keep.item = lose.item;
+  }
+  const slot = run.deck.indexOf(lose.uid);
+  run.cards = run.cards.filter((c) => c.uid !== lose.uid);
+  if (slot >= 0) {
+    if (run.deck.includes(keep.uid)) run.deck.splice(slot, 1);
+    else run.deck[slot] = keep.uid;
+  }
+  fillDeck(run);
+  return true;
+}
+
 export const currentFloor = (run: Run): number => Math.min(FLOORS, run.screen === 'map' ? run.floor + 1 : Math.max(1, run.floor));
 
 export const isBossFloor = (floor: number): boolean => BOSS_FLOORS.includes(floor);
