@@ -30,7 +30,7 @@ export const UNITS: Record<UnitId, UnitDef> = {
   mortier: { hp: 300, dmg: 110, rng: 7, spd: 0.7, hit: 3, r: 0.5, proj: true, splash: 1.3 },
   colosse: { hp: 4200, dmg: 260, rng: 1.3, spd: 0.55, hit: 2, r: 1.15, splash: 1.2 },
   king: { hp: 4200, dmg: 150, rng: 8.5, spd: 0, hit: 0.8, r: 1.6, hitsAir: true, proj: true, building: true },
-  obelisk: { hp: 1300, dmg: 42, rng: 6, spd: 0, hit: 0.9, r: 1.3, hitsAir: true, proj: true, building: true },
+  obelisk: { hp: 1100, dmg: 42, rng: 6, spd: 0, hit: 0.9, r: 1.3, hitsAir: true, proj: true, building: true },
 };
 
 export const ENEMY_NAMES: Record<EnemyId, string> = {
@@ -55,7 +55,7 @@ export const SHADOWS: Record<EnemyId | 'obelisk', { name: string; desc: string }
   cracheur: { name: 'Cracheur', desc: 'Crache de loin, sur le sol comme sur les volants.' },
   brute: { name: 'Brute', desc: 'Lente et épaisse, frappe fort au corps à corps.' },
   belier: { name: 'Bélier', desc: 'Ignore vos troupes et fonce sur le donjon.' },
-  colosse: { name: 'Colosse', desc: 'Le Gardien des étages 6 et 12. Ses coups touchent tout autour de lui.' },
+  colosse: { name: 'Colosse', desc: 'Le Gardien des étages 5 et 10. Ses coups touchent tout autour de lui.' },
   boutefeu: { name: 'Boutefeu', desc: 'Court sur la première cible venue et explose. Les volants ne craignent rien.' },
   chaman: { name: 'Chaman', desc: 'Soigne les ombres autour de lui. À abattre en premier.' },
   spectre: { name: 'Spectre', desc: "Volant robuste : il faut de quoi toucher les volants pour l'arrêter." },
@@ -81,16 +81,16 @@ export const GROUPS: Record<GroupEnemyId, { n: number; cost: number; from: numbe
 };
 
 export const ARMOR_MIN = 0.25;
-export const ENEMY_HP_PER_FLOOR = 0.1;
-export const STRUCTURE_HP_PER_FLOOR = 0.06;
-export const ENEMY_DMG_PER_FLOOR = 0.04;
+export const ENEMY_HP_PER_FLOOR = 0.12;
+export const STRUCTURE_HP_PER_FLOOR = 0.07;
+export const ENEMY_DMG_PER_FLOOR = 0.05;
 export const ELITE_HP_MULT = 1.15;
 export const WAVE_BASE = 4;
-export const WAVE_PER_FLOOR = 1.8;
+export const WAVE_PER_FLOOR = 2.1;
 export const LANE_BUDGET: Record<number, number> = { 1: 0.35, 2: 1, 3: 1 };
 export const TOWER_COUNT_HP: Record<number, number> = { 2: 1, 3: 0.7, 4: 0.55 };
 export const WAVE_GROWTH = 0.05;
-export const OVERTIME = { from: 180, perMinute: 0.35 } as const;
+export const OVERTIME = { from: 150, perMinute: 0.5 } as const;
 export const FALLEN_LANE_SHARE = 0.5;
 export const GROUP_GAP = { base: 3.8, perFloor: 0.15, min: 1.6 } as const;
 export const WAVE_SHAPES: Record<'combat' | 'elite' | 'boss', readonly number[]> = {

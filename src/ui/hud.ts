@@ -13,6 +13,7 @@ const plural = (n: number, word: string): string => `${n} ${word}${n > 1 ? 's' :
 export class Hud {
   private handSig = '';
   private overlaySig = '';
+  private overlayKey: string | null = null;
   private sideSig = '';
   private readonly col = el('#col');
   private readonly cards = el('#cards');
@@ -91,8 +92,12 @@ export class Hud {
     this.overlaySig = sig;
     this.overlay.hidden = key === null;
     if (key === null) return;
+    const keepScroll = key === this.overlayKey;
+    const top = this.panel.scrollTop;
+    this.overlayKey = key;
     this.panel.innerHTML = renderOverlay(app, key, this.icons, this.install);
-    this.panel.scrollTop = 0;
+    this.panel.scrollTop = keepScroll ? top : 0;
+    if (!keepScroll) this.panel.querySelector<HTMLElement>('[data-focus]')?.scrollIntoView({ block: 'center' });
   }
 
   private updateSide(app: App): void {

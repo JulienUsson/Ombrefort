@@ -1,6 +1,6 @@
 # Ombrefort
 
-Jeu de cartes en temps réel, entre tower defense et roguelike. Vous descendez les douze étages d'un donjon envahi par les ombres. Vous choisissez quatre cartes de départ, votre collection grandit à chaque étage et vous choisissez celles qui partent au combat, et votre donjon garde ses blessures d'un combat à l'autre jusqu'au Gardien du douzième étage.
+Jeu de cartes en temps réel, entre tower defense et roguelike. Vous descendez les dix étages d'un donjon envahi par les ombres. Vous choisissez quatre cartes de départ, votre collection grandit à chaque étage et vous choisissez celles qui partent au combat, et votre donjon garde ses blessures d'un combat à l'autre jusqu'au Gardien du dixième étage. Chaque descente dure une vingtaine de minutes.
 
 Le jeu est une PWA : sur téléphone, on l'installe depuis le navigateur et il fonctionne hors ligne.
 
@@ -23,15 +23,18 @@ En combat :
 
 ## La descente
 
-- **Étages** : 12. Pour conquérir un étage, il faut détruire toutes les tours d'ombre de la rangée du haut. Plus elles sont nombreuses, moins chacune a de PV et de dégâts.
-- **Ombres** : elles surgissent n'importe où dans la moitié haute de l'arène, dans un couloir au hasard, sans interruption tant qu'il reste une tour, en groupes de plus en plus fournis. Un couloir dont toutes les tours sont tombées reçoit des groupes deux fois plus petits. Avec un seul pont, les vagues sont plus légères, puisque toutes les ombres passent au même endroit. Passé trois minutes de combat, les vagues grossissent de plus en plus vite.
+- **Étages** : 10. Pour conquérir un étage, il faut détruire toutes les tours d'ombre de la rangée du haut. Plus elles sont nombreuses, moins chacune a de PV et de dégâts.
+- **Ombres** : elles surgissent n'importe où dans la moitié haute de l'arène, dans un couloir au hasard, sans interruption tant qu'il reste une tour, en groupes de plus en plus fournis. Un couloir dont toutes les tours sont tombées reçoit des groupes deux fois plus petits. Avec un seul pont, les vagues sont plus légères, puisque toutes les ombres passent au même endroit. Passé deux minutes et demie de combat, les vagues grossissent et s'enchaînent de plus en plus vite.
 - **Bestiaire des ombres** : Rôdeur, Chauve-ombre et Cracheur (étages 1-2), Boutefeu (3, explose sur la première cible au sol), Brute, Chaman (4, soigne les ombres autour de lui), Bélier, Spectre (5, volant robuste), Carapace (5, armure qui retire 30 dégâts par coup, sauf aux sorts), Mère des larves (6, pond trois larves toutes les 7 s), Mortier (7, artillerie à longue portée) et le Colosse.
-- **IA des ombres** : quand vos troupes attaquent une tour, une partie des groupes surgit juste devant elles pour les intercepter ; les autres partent par le couloir que vous défendez le moins. Quand votre mana tombe presque à zéro, le groupe suivant arrive plus tôt. Le Gardien (le Colosse) arrive avec la troisième vague aux étages 6 et 12.
-- **Portes** : après chaque étage, on choisit la suivante parmi deux ou trois.
-  - Combat : une carte en récompense.
-  - Élite (dès l'étage 3) : un assaut renforcé, une relique puis une carte, souvent rare.
-  - Feu de camp (dès l'étage 2) : réparer le donjon, ou donner 2 exemplaires à une carte.
+- **IA des ombres** : quand vos troupes attaquent une tour, une partie des groupes surgit juste devant elles pour les intercepter ; les autres partent par le couloir que vous défendez le moins. Quand votre mana tombe presque à zéro, le groupe suivant arrive plus tôt. Le Gardien (le Colosse) arrive avec la troisième vague aux étages 5 et 10 (deux Colosses au dixième).
+- **Carte du donjon** : toute la descente est visible dès le départ, avec des chemins qui se séparent et se rejoignent, à la manière des roguelikes de cartes. On avance d'une salle reliée à la précédente, ce qui permet de prévoir sa route (« une élite, puis le feu de camp »). Les étages 5 et 10 n'ont qu'une salle, le Gardien ; les étages 4 et 9 n'offrent que des feux de camp et des boutiques.
+  - Combat : de l'or et une carte en récompense.
+  - Élite (dès l'étage 3) : un assaut renforcé, plus d'or, une relique puis une carte, souvent rare.
+  - Feu de camp : réparer le donjon, ou donner 2 exemplaires à une carte.
   - Autel (dès l'étage 3) : retirer une carte, ou sceller un pacte (le donjon perd des PV contre une relique).
+  - Boutique (dès l'étage 2) : quatre cartes, deux reliques, une réparation du donjon et le retrait d'une carte, de plus en plus cher.
+  - Inconnu : un événement à choix, jamais le même deux fois dans une descente. Le marchand d'ombres, le prisonnier (une carte gratuite, mais la salle suivante devient une élite), la fontaine trouble, le joueur de dés, l'armurerie abandonnée, le défi du champion (une élite qui rapporte une prime) et le sanctuaire oublié.
+- **Or** : 40 au départ, gagné à chaque combat, dépensé à la boutique et dans certains événements.
 - **Draft** : la descente commence par le choix de quatre cartes, chacune entre deux propositions : d'abord une troupe qui touche les volants, puis deux troupes, puis un sort. Chaque paire contient au moins une carte commune.
 - **Cartes** : 20 cartes. Troupes : Lanciers, Archères, Lucioles, Bombardier, Faucon, Écuyers, Chevalier, Sapeur (fonce sur un bâtiment et explose), Golem, Mage de braise, Baliste, Cavalier (ne vise que les bâtiments), Prêtresse (soigne les troupes autour d'elle), Nécromante (relève deux squelettes toutes les 6 s). Sorts : Flèches, Météore, Gel, Soin, Éclair, Rage (vos troupes vont et frappent 40 % plus vite).
 - **Bestiaire** : depuis l'accueil, la carte de l'étage ou la pause, deux onglets décrivent toutes vos cartes (et le squelette invoqué) et toutes les ombres, avec leurs PV, dégâts, portée, vitesse et particularités.
@@ -59,7 +62,7 @@ En combat :
 src/
   data/     constantes de l'arène, unités, cartes, reliques, salles
   sim/      simulation pure d'un combat : état, ciblage, déplacements, vagues, cartes
-  run/      la descente : étages, portes, récompenses, feu de camp, autel, sauvegarde
+  run/      la descente : carte du donjon, or, récompenses, salles, événements, sauvegarde
   render/   dessin Canvas 2D de l'arène et des sprites
   ui/       HUD en HTML, écrans entre les étages, entrées, PWA
   app.ts    relie la descente, le combat en cours et la sauvegarde
@@ -93,6 +96,8 @@ Le workflow `Pages` publie `dist/` sur GitHub Pages à chaque push sur `main`. I
 - [x] Bestiaire des troupes et des ombres
 - [x] 13 types d'ombres : soigneur, kamikaze, volant lourd, armure, pondeuse, artillerie
 - [x] Reliques à synergies, par archétype
+- [x] Carte du donjon à embranchements, or, boutique et événements
+- [x] Descente plus courte : 10 étages, combats plus intenses
 - [ ] Équilibrage : simulateur de parties automatiques en ligne de commande
 - [ ] Son et musique
 - [ ] Progression entre les descentes (déblocage de cartes)

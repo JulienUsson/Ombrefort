@@ -19,6 +19,7 @@ import {
   takeRelic,
   upgradeCard,
 } from './run/run';
+import { buyCard, buyHeal, buyRelic, resolveEvent } from './run/rooms';
 import { type Save, bestFloor, clearSave, loadSave, recordFloor, writeSave } from './run/save';
 import type { Run } from './run/types';
 import { type CardId, type RelicId, type State, step, titleScene } from './sim';
@@ -47,7 +48,11 @@ export type Action =
   | 'abandon'
   | 'toggle'
   | 'draft'
-  | 'bestiary';
+  | 'bestiary'
+  | 'buy-card'
+  | 'buy-relic'
+  | 'buy-heal'
+  | 'event';
 
 export class App {
   run: Run | null = null;
@@ -203,6 +208,20 @@ export class App {
       case 'draft':
         draftCard(run, arg as CardId);
         break;
+      case 'buy-card':
+        buyCard(run, arg as CardId);
+        break;
+      case 'buy-relic':
+        buyRelic(run, arg as RelicId);
+        break;
+      case 'buy-heal':
+        buyHeal(run);
+        break;
+      case 'event': {
+        const fight = resolveEvent(run, arg);
+        if (fight) this.fight = fight;
+        break;
+      }
       case 'toggle':
         this.pick = tapDeckCard(run, this.pick, Number(arg));
         break;
