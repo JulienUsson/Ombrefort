@@ -299,7 +299,7 @@ describe('run', () => {
     const old: Record<string, unknown> = { ...v1, version: 1, deck: cards, floor: 1, screen: 'fight' };
     delete old.cards;
     const save = migrate({ run: old as never, fight: {} as never });
-    expect(save?.run.version).toBe(7);
+    expect(save?.run.version).toBe(8);
     expect(save?.run.cards).toHaveLength(5);
     expect(save?.run.deck).toHaveLength(4);
     expect(save?.fight).toBeNull();
@@ -310,7 +310,7 @@ describe('run', () => {
     const cards = (run.cards as Record<string, unknown>[]).map((c, i) => (i === 0 ? { ...c, item: 'siege' } : c));
     const fight = { phase: 'play' } as never;
     const save = migrate({ run: { ...run, version: 4, towers: [null, 800, 1500], cards, items: ['garde'], reward: { relics: [], items: ['chasse'], cards: ['golem'] } }, fight });
-    expect(save?.run.version).toBe(7);
+    expect(save?.run.version).toBe(8);
     expect(save?.run).not.toHaveProperty('items');
     expect(save?.run.cards.some((c) => 'item' in c)).toBe(false);
     expect(save?.run.reward).toEqual({ relics: [], cards: ['golem'] });
