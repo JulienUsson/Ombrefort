@@ -60,11 +60,7 @@ export function render(c: Ctx, s: State, view: View, ptr: Pointer | null, clock:
   for (const e of list) if (isTower(e.u) || e.hp < e.max) drawBar(c, e);
   for (const f of s.fx) drawFx(c, f);
   if (s.phase === 'between' && !s.paused) {
-    const label = s.wave > 1 ? `Vague ${s.wave} dans ${Math.ceil(s.bt)} s` : `L'assaut commence dans ${Math.ceil(s.bt)} s`;
-    outlinedText(c, label, COLS / 2, 11.6, 1, '#fff', OUTLINE);
-  }
-  if (s.wave > 0 && (s.phase === 'play' || s.phase === 'between')) {
-    outlinedText(c, `Vague ${s.wave}`, COLS / 2, 12.9, 0.7, '#fff', OUTLINE);
+    outlinedText(c, `L'assaut commence dans ${Math.ceil(s.bt)} s`, COLS / 2, 11.6, 1, '#fff', OUTLINE);
   }
   if (sel && ptr?.inside && canAct(s)) {
     const ok = s.mana >= sel.cost;

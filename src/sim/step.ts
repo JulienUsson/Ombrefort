@@ -1,4 +1,4 @@
-import { BRIDGES, ENEMY_KEEP, MANA_MAX, MANA_SECONDS, PROJECTILE_SPEED, SPAWN_Y, TIDE_FLOOR, TIDE_MULT, WAVE_INTERVAL, WAVE_PAUSE } from '../data/arena';
+import { BRIDGES, ENEMY_KEEP, MANA_MAX, MANA_SECONDS, PROJECTILE_SPEED, SPAWN_Y, TIDE_FLOOR, TIDE_MULT, WAVE_LULL } from '../data/arena';
 import { UNITS } from '../data/units';
 import { castSpell, separate, strike, think } from './combat';
 import { addEntity, isTower, laneOf, riftOpen } from './state';
@@ -85,16 +85,9 @@ export function step(s: State, dt: number): void {
   }
   s.ents = s.ents.filter((e) => !e.dead);
   if (s.phase !== 'play' || s.q.length) return;
-  const clear = !s.ents.some((e) => e.side === 'e' && !isTower(e.u));
-  if (!clear && s.wt < WAVE_INTERVAL) return;
-  s.q = nextWave(s);
+  s.q = nextWave(s).map((g) => ({ ...g, t: g.t + WAVE_LULL }));
   s.wave++;
-  if (clear) {
-    s.phase = 'between';
-    s.bt = WAVE_PAUSE;
-  } else {
-    startAssault(s);
-  }
+  s.wt = 0;
 }
 
 function conquer(s: State): void {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AMPLE_MANA, BRIDGES, DEPLOY_MIN_Y, LANES, MANA_MAX, MANA_START, RIVER_BOTTOM, RIVER_TOP, WAVE_INTERVAL, WAVE_PAUSE } from '../src/data/arena';
+import { AMPLE_MANA, BRIDGES, DEPLOY_MIN_Y, LANES, MANA_MAX, MANA_START, RIVER_BOTTOM, RIVER_TOP, WAVE_LULL } from '../src/data/arena';
 import { CARDS, STARTER_DECK, TOWER_SPELL_MULT } from '../src/data/cards';
 import { UNITS } from '../src/data/units';
 import { TICK, addEntity, advance, isTower, nextWave, playCard, step } from '../src/sim';
@@ -27,30 +27,20 @@ describe('fight', () => {
     expect(new Set([...big.hand, ...big.cyc]).size).toBe(7);
   });
 
-  it('sends the next wave after a pause once the field is clear', () => {
+  it('keeps shadows coming without a pause until the heart falls', () => {
     const s = fight();
-    expect(s.wave).toBe(1);
-    expect(s.waves).toHaveLength(2);
     advance(s, 6);
     expect(s.phase).toBe('play');
     s.q = [];
     s.ents = s.ents.filter((e) => e.side === 'p' || isTower(e.u));
     step(s, TICK);
-    expect(s.phase).toBe('between');
-    expect(s.wave).toBe(2);
-    expect(s.bt).toBe(WAVE_PAUSE);
-    advance(s, WAVE_PAUSE + 0.1);
     expect(s.phase).toBe('play');
-  });
-
-  it('sends the next wave on a timer while enemies remain', () => {
-    const s = startPlay(fight());
-    addEntity(s, 'brute', 'e', 3.5, 9);
-    s.wt = WAVE_INTERVAL - 0.01;
-    step(s, TICK);
-    step(s, TICK);
-    expect(s.wave).toBe(2);
-    expect(s.phase).toBe('play');
+    expect(s.q.length).toBeGreaterThan(0);
+    expect(s.q[0]?.t).toBeGreaterThanOrEqual(WAVE_LULL);
+    const before = s.wave;
+    advance(s, 120);
+    expect(s.phase === 'play' || s.phase === 'over').toBe(true);
+    expect(s.wave).toBeGreaterThan(before);
   });
 
   it('keeps sending bigger waves until the enemy heart falls', () => {

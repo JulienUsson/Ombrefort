@@ -23,7 +23,7 @@ En combat :
 ## La descente
 
 - **Étages** : 12. Pour conquérir un étage, il faut détruire le Cœur d'ombre, tout en haut de l'arène. Deux obélisques le protègent, un par couloir.
-- **Vagues** : les ombres sortent d'une faille devant chaque obélisque. Une nouvelle vague arrive dès que le terrain est vide (après 4 s de pause), ou au bout de 26 s. Les vagues grossissent tant que le Cœur tient. Détruire un obélisque ferme sa faille : plus aucune ombre ne sort de ce couloir. Le Gardien (le Colosse) arrive avec la troisième vague aux étages 6 et 12.
+- **Ombres** : elles sortent d'une faille devant chaque obélisque, sans interruption tant que le Cœur tient, en groupes de plus en plus fournis. Détruire un obélisque ferme sa faille : plus aucune ombre ne sort de ce couloir. Le Gardien (le Colosse) arrive avec la troisième vague aux étages 6 et 12.
 - **Portes** : après chaque étage, on choisit la suivante parmi deux ou trois.
   - Combat : une carte en récompense.
   - Élite (dès l'étage 3) : un assaut renforcé, une relique puis une carte, souvent rare.
