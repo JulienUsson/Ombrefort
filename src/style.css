@@ -16,8 +16,6 @@ h1{font:28px/1 "Lilita One",sans-serif;color:var(--gold);margin:0 6px 0 0;letter
 #wrap{flex:1;min-height:0;display:grid;place-items:center}
 #stage{position:relative;border-radius:14px;box-shadow:0 0 0 4px var(--line),0 0 0 8px #7a5a32,0 10px 30px rgba(0,0,0,.45)}
 #arena{position:absolute;inset:0;width:100%;height:100%;border-radius:14px;touch-action:none;cursor:crosshair}
-#callB{position:absolute;left:50%;top:25%;transform:translateX(-50%);font-size:18px;min-height:44px;padding:0 18px;white-space:nowrap}
-#callB:active{transform:translate(-50%,2px)}
 #fightUi{display:grid;gap:8px}
 #col.calm #fightUi{visibility:hidden}
 #manaRow{display:flex;align-items:center;gap:10px}

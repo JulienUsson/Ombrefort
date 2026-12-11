@@ -108,7 +108,6 @@ export function bindInput(app: App, canvas: HTMLCanvasElement, install: () => vo
 
   el('#pauseB').addEventListener('click', () => app.do('pause'));
   el('#deckB').addEventListener('click', () => app.do(app.deckOpen ? 'close' : 'deck'));
-  el('#callB').addEventListener('click', () => app.do('call'));
   el('#ovs').addEventListener('click', (ev) => {
     const b = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-act]');
     if (!b || b.disabled) return;

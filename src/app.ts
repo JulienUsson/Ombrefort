@@ -53,8 +53,7 @@ export type Action =
   | 'item-pick'
   | 'equip-card'
   | 'item'
-  | 'fuse'
-  | 'call';
+  | 'fuse';
 
 export class App {
   run: Run | null = null;
@@ -162,9 +161,6 @@ export class App {
         this.deckOpen = false;
         this.equipOpen = false;
         this.touch();
-        return;
-      case 'call':
-        if (this.fight?.phase === 'between') this.fight.bt = 0;
         return;
       case 'abandon':
         if (!run) return;
