@@ -1,3 +1,4 @@
+import { ASC_FX } from '../data/meta';
 import { AI, MANA_MAX, MANA_SECONDS, PROJECTILE_SPEED, RIVER_TOP, SPAWN_ZONE, TIDE_FLOOR, TIDE_MULT, WAVE_LULL } from '../data/arena';
 import { RELIC_FX } from '../data/cards';
 import { FALLEN_LANE_SHARE, UNITS } from '../data/units';
@@ -10,7 +11,7 @@ import { nextWave, startAssault } from './waves';
 export const TICK = 1 / 60;
 
 export const manaRate = (s: State): number =>
-  (s.mods.regen * (s.floor >= TIDE_FLOOR ? TIDE_MULT : 1)) / MANA_SECONDS;
+  (s.mods.regen * (s.floor >= TIDE_FLOOR ? TIDE_MULT : 1) * ((s.asc ?? 0) >= 9 ? ASC_FX.regen : 1)) / MANA_SECONDS;
 
 interface Spot {
   ln: number;

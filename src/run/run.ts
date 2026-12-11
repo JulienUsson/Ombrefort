@@ -1,4 +1,5 @@
-import { CARDS, CARD_IDS, MAX_LEVEL, RELIC_IDS } from '../data/cards';
+import { CARDS, MAX_LEVEL } from '../data/cards';
+import { ASC_FX } from '../data/meta';
 import { EVENT_IDS } from '../data/events';
 import {
   BOSS_FLOORS,
@@ -22,12 +23,18 @@ import { UNITS } from '../data/units';
 import { LAYOUTS } from '../data/layouts';
 import { type Seeded, createFight, keepHp, normalizeSeed, pickOne, rand, shuffle } from '../sim';
 import type { CardId, CardInst, FightKind, RelicId, State } from '../sim';
+import { cardPool, hasAsc, relicPool } from './meta';
 import type { MapNode, RoomKind, Run } from './types';
 
 
-export function newRun(seed: number): Run {
+export interface RunOptions {
+  asc?: number;
+  unlock?: number;
+}
+
+export function newRun(seed: number, opts: RunOptions = {}): Run {
   const run: Run = {
-    version: 11,
+    version: 12,
     seed: normalizeSeed(seed),
     floor: 0,
     cards: [],
@@ -48,7 +55,10 @@ export function newRun(seed: number): Run {
     purges: 0,
     kills: 0,
   };
-  run.map = generateMap(run);
+  if (opts.asc) run.asc = opts.asc;
+  if (opts.unlock !== undefined) run.unlock = opts.unlock;
+  if (hasAsc(run, 3)) run.keep = Math.round(run.keep * ASC_FX.keepStart);
+  run.map = generateMap(run, run.asc ?? 0);
   run.draft = rollDraft(run);
   return run;
 }
@@ -62,7 +72,7 @@ const draftKind = (key: CardId): 'air' | 'troop' | 'spell' => {
 export function rollDraft(run: Run): CardId[] {
   const round = DRAFT_ROUNDS[run.cards.length] ?? 'troop';
   const owned = (k: CardId) => run.cards.some((c) => c.key === k);
-  const pool = CARD_IDS.filter((k) => !owned(k) && (round === 'troop' ? draftKind(k) !== 'spell' : draftKind(k) === round));
+  const pool = cardPool(run).filter((k) => !owned(k) && (round === 'troop' ? draftKind(k) !== 'spell' : draftKind(k) === round));
   const commons = pool.filter((k) => CARDS[k].rarity === 'common');
   const out: CardId[] = [pickOne(run, commons.length ? commons : pool)];
   while (out.length < Math.min(DRAFT_CHOICES, pool.length)) out.push(pickOne(run, pool.filter((k) => !out.includes(k))));
@@ -185,12 +195,12 @@ export const currentFloor = (run: Run): number => Math.min(FLOORS, run.screen ==
 
 export const isBossFloor = (floor: number): boolean => BOSS_FLOORS.includes(floor);
 
-function roomAt(r: Seeded, floor: number): RoomKind {
+function roomAt(r: Seeded, floor: number, asc: number): RoomKind {
   const w = MAP.weights;
   const options: Array<[RoomKind, number]> = [
     ['combat', w.combat],
     ['event', w.event],
-    ['elite', floor >= MAP.eliteFrom ? w.elite : 0],
+    ['elite', floor >= MAP.eliteFrom ? w.elite * (asc >= 4 ? ASC_FX.elite : 1) : 0],
     ['shop', floor >= MAP.shopFrom ? w.shop : 0],
     ['altar', floor >= MAP.altarFrom ? w.altar : 0],
   ];
@@ -202,7 +212,7 @@ function roomAt(r: Seeded, floor: number): RoomKind {
   return 'combat';
 }
 
-export function generateMap(r: Seeded): MapNode[][] {
+export function generateMap(r: Seeded, asc = 0): MapNode[][] {
   const floors: MapNode[][] = [];
   for (let f = 1; f <= FLOORS; f++) {
     const boss = isBossFloor(f);
@@ -210,7 +220,7 @@ export function generateMap(r: Seeded): MapNode[][] {
     const n = boss ? 1 : f === 1 ? MAP.first : lo + Math.floor(rand(r) * (hi - lo + 1));
     const row: MapNode[] = [];
     for (let i = 0; i < n; i++) {
-      const kind: RoomKind = boss ? 'boss' : f === 1 ? 'combat' : CAMP_FLOORS.includes(f) ? (i === 0 || rand(r) < 0.5 ? 'camp' : 'shop') : roomAt(r, f);
+      const kind: RoomKind = boss ? 'boss' : f === 1 ? 'combat' : CAMP_FLOORS.includes(f) ? (i === 0 || rand(r) < 0.5 ? 'camp' : 'shop') : roomAt(r, f, asc);
       row.push({ kind, x: (i + 1) / (n + 1), next: [] });
     }
     if (!row.some((k) => k.kind === 'combat' || k.kind === 'event' || k.kind === 'camp' || k.kind === 'boss')) row[0]!.kind = 'combat';
@@ -268,7 +278,7 @@ export function enterRoom(run: Run, node: number): State | null {
 }
 
 export function rollShop(run: Run): Run['shop'] {
-  const open = CARD_IDS.filter((k) => !maxedCard(run, k));
+  const open = cardPool(run).filter((k) => !maxedCard(run, k));
   const rares = shuffle(run, open.filter((k) => CARDS[k].rarity === 'rare'));
   const commons = shuffle(run, open.filter((k) => CARDS[k].rarity === 'common'));
   const cards = [...commons.slice(0, SHOP.cards - 1), ...rares.slice(0, 1)];
@@ -284,6 +294,7 @@ export function startFight(run: Run, kind: FightKind): State {
     relics: run.relics,
     keep: run.keep,
     layout: layoutFor(run.seed, run.floor),
+    asc: run.asc ?? 0,
   });
 }
 
@@ -296,7 +307,7 @@ export function layoutFor(seed: number, floor: number): number {
 }
 
 export function rollCards(run: Run, rareChance: number): CardId[] {
-  const open = CARD_IDS.filter((k) => !maxedCard(run, k));
+  const open = cardPool(run).filter((k) => !maxedCard(run, k));
   const commons = open.filter((k) => CARDS[k].rarity === 'common');
   const rares = open.filter((k) => CARDS[k].rarity === 'rare');
   const out: CardId[] = [];
@@ -313,7 +324,7 @@ export function rollCards(run: Run, rareChance: number): CardId[] {
 export function rollRelics(run: Run): RelicId[] {
   return shuffle(
     run,
-    RELIC_IDS.filter((r) => !run.relics.includes(r)),
+    relicPool(run).filter((r) => !run.relics.includes(r)),
   ).slice(0, REWARD_CHOICES);
 }
 
@@ -333,7 +344,7 @@ export function endFight(run: Run, fight: State): void {
     return;
   }
   const [lo, hi] = GOLD[kind];
-  const gold = Math.round(lo + rand(run) * (hi - lo)) + (run.bounty ?? 0);
+  const gold = Math.round((lo + rand(run) * (hi - lo)) * (hasAsc(run, 2) ? ASC_FX.gold : 1)) + (run.bounty ?? 0);
   run.gold += gold;
   delete run.bounty;
   run.reward = {
@@ -372,7 +383,7 @@ export function nextFloor(run: Run): void {
 
 export function repairKeep(run: Run): void {
   if (run.screen !== 'camp') return;
-  run.keep = Math.min(UNITS.king.hp, run.keep + UNITS.king.hp * CAMP_REPAIR);
+  run.keep = Math.min(UNITS.king.hp, run.keep + UNITS.king.hp * CAMP_REPAIR * (hasAsc(run, 7) ? ASC_FX.camp : 1));
   nextFloor(run);
 }
 
@@ -391,7 +402,9 @@ export function upgradeCard(run: Run, uid: number): void {
 
 export const canPurge = (run: Run): boolean => run.cards.length > MIN_DECK;
 
-export const purgePrice = (run: Run): number => SHOP.purge + SHOP.purgeStep * run.purges;
+export const priceMult = (run: Run): number => (hasAsc(run, 6) ? ASC_FX.prices : 1);
+
+export const purgePrice = (run: Run): number => Math.round((SHOP.purge + SHOP.purgeStep * run.purges) * priceMult(run));
 
 export function openPurge(run: Run): void {
   if (!canPurge(run)) return;
@@ -420,7 +433,7 @@ export const pactCost = (): number => Math.round(UNITS.king.hp * PACT_COST);
 
 export const canPact = (run: Run): boolean => run.keep > pactCost() && rollRelicsLeft(run) > 0;
 
-const rollRelicsLeft = (run: Run): number => RELIC_IDS.filter((r) => !run.relics.includes(r)).length;
+const rollRelicsLeft = (run: Run): number => relicPool(run).filter((r) => !run.relics.includes(r)).length;
 
 export function sealPact(run: Run): void {
   if (run.screen !== 'altar' || !canPact(run)) return;

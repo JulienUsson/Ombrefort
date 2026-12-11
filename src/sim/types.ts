@@ -235,6 +235,7 @@ export interface State {
   layout: string;
   punish?: number;
   relics?: RelicId[];
+  asc?: number;
   casts?: number;
   zap?: number;
   deck: CardInst[];
@@ -256,4 +257,5 @@ export interface FightSetup {
   relics: RelicId[];
   keep: number;
   layout: number;
+  asc?: number;
 }

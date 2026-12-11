@@ -42,7 +42,9 @@ En combat :
 - **Deck** : le deck a 4 places, plus une tous les deux étages, jusqu'à 8. Une carte gagnée quand le deck est plein part en réserve. Entre deux étages, l'écran « Gérer le deck » permet de sortir ou faire entrer une carte, ou d'en échanger deux en touchant l'une puis l'autre. Seul le deck part au combat, et tant qu'il compte quatre cartes, la main n'en tient que trois.
 - **Exemplaires** : le butin ne donne que des cartes de niveau 1. Une carte gagnée alors qu'on la possède déjà s'ajoute à ses exemplaires : il en faut 2 pour le niveau 2, 4 pour le niveau 3, 7 pour le niveau 4 et 11 pour le niveau 5. Les cartes affichent leurs exemplaires vers le prochain niveau. Une carte au niveau 5 n'est plus proposée au butin. Chaque niveau donne +20 % de PV et de dégâts à une troupe, +25 % à un sort. Les cartes affichent leur niveau, leurs PV et leurs dégâts (ou l'effet du sort et sa zone).
 - **Donjon** : votre seule tour, en bas au centre. Ses PV passent d'un étage à l'autre, et s'il tombe, la descente est perdue.
-- **Sauvegarde** : la partie est enregistrée dans le navigateur entre les étages et pendant les combats.
+- **Éclats** : chaque descente finie, gagnée ou perdue, rapporte 8 éclats par étage conquis, 60 de plus pour une victoire, et 10 % de plus par niveau d'Ascension. Les éclats débloquent pour de bon de nouvelles cartes et reliques : on commence avec 15 cartes et 12 reliques, et 16 déblocages arrivent dans l'ordre (Sapeur à 30 éclats, puis Hache de guerre, Prêtresse, Calice de sang, Nécromante…). L'accueil affiche le prochain déblocage, et le bestiaire marque ce qui reste à débloquer.
+- **Ascension** : gagner une descente débloque le niveau d'Ascension suivant, jusqu'à 10. On choisit son niveau sur l'accueil, et chaque niveau ajoute une contrainte aux précédentes : ombres plus robustes, moins d'or, donjon entamé, plus d'élites, ombres plus féroces, boutique plus chère, feu de camp affaibli, vagues plus fournies, mana plus lent, deux Colosses au cinquième étage.
+- **Sauvegarde** : la partie est enregistrée dans le navigateur entre les étages et pendant les combats, et la progression (éclats, Ascension) à la fin de chaque descente.
 
 ## Commandes
 
@@ -98,7 +100,7 @@ Le workflow `Pages` publie `dist/` sur GitHub Pages à chaque push sur `main`. I
 - [x] Reliques à synergies, par archétype
 - [x] Carte du donjon à embranchements, or, boutique et événements
 - [x] Descente plus courte : 10 étages, combats plus intenses
+- [x] Progression entre les descentes : éclats, déblocages, 10 niveaux d'Ascension
 - [ ] Équilibrage : simulateur de parties automatiques en ligne de commande
 - [ ] Son et musique
-- [ ] Progression entre les descentes (déblocage de cartes)
 - [ ] Application Android avec Capacitor
