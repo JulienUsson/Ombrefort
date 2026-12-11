@@ -1,6 +1,5 @@
 import { AGGRO_RANGE, BRIDGES, COLS, LANES, RIVER_BOTTOM, RIVER_MID, RIVER_TOP, ROWS } from '../data/arena';
 import { CARDS, TOWER_SPELL_MULT, levelMult } from '../data/cards';
-import { GUARD_RANGE } from '../data/items';
 import { UNITS } from '../data/units';
 import { isTower } from './state';
 import type { CardId, Entity, Side, State } from './types';
@@ -17,17 +16,7 @@ function allowed(e: Entity, o: Entity, g: number): boolean {
   const building = !!UNITS[o.u].building;
   if (d.spd === 0) return g <= d.rng;
   if (!sameLane(e, o)) return false;
-  if (e.pri === 'siege') return building;
-  if (e.pri === 'garde') return !building && o.y >= RIVER_TOP && g <= GUARD_RANGE;
   return building || g <= AGGRO_RANGE;
-}
-
-function rank(e: Entity, o: Entity, g: number): number {
-  const unit = !UNITS[o.u].building;
-  if (e.pri === 'chasse' && UNITS[o.u].air) return g - 1000;
-  if (e.pri === 'bourreau' && unit) return o.hp - 1e6;
-  if (e.pri === 'colosse' && unit) return -o.hp - 1e6;
-  return g;
 }
 
 export function pickTarget(s: State, e: Entity): Entity | null {
@@ -37,7 +26,7 @@ export function pickTarget(s: State, e: Entity): Entity | null {
     if (o.side === e.side || o.hp <= 0 || !canHit(e, o)) continue;
     const g = gap(e, o);
     if (!allowed(e, o, g)) continue;
-    const r = rank(e, o, g);
+    const r = g;
     if (r < bd) {
       bd = r;
       best = o;
@@ -152,14 +141,7 @@ export function think(s: State, e: Entity, dt: number, byId: Map<number, Entity>
     e.rt = 0.3;
     e.tid = t ? t.id : 0;
   }
-  if (t && e.pri === 'garde' && t.y < RIVER_TOP) {
-    t = null;
-    e.tid = 0;
-  }
-  if (!t) {
-    if (e.hx !== undefined && e.hy !== undefined && d.spd > 0) walk(e, e.hx, e.hy, dt);
-    return;
-  }
+  if (!t) return;
   if (gap(e, t) <= d.rng) {
     if (e.cd > 0) return;
     e.cd = d.hit;

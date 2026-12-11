@@ -157,65 +157,6 @@ describe('fight', () => {
     expect(golem.y).toBeLessThan(20);
   });
 
-  it('sends siege troops past the shadows towards the towers', () => {
-    const s = startPlay(fight());
-    const lancer = addEntity(s, 'lancier', 'p', 3.5, 18);
-    lancer.pri = 'siege';
-    addEntity(s, 'rodeur', 'e', 3.5, 16.5);
-    expect(UNITS[pickTarget(s, lancer)?.u ?? 'rodeur'].building).toBe(true);
-  });
-
-  it('keeps guards on their side of the river and brings them back to their post', () => {
-    const s = startPlay(fight());
-    inHand(s, 'lance');
-    s.deck.at(-1)!.item = 'garde';
-    s.mana = MANA_MAX;
-    playCard(s, 0, 3.5, 22);
-    const guards = s.ents.filter((e) => e.u === 'lancier');
-    expect(guards.every((g) => g.pri === 'garde' && g.hx !== undefined)).toBe(true);
-    const foe = addEntity(s, 'rodeur', 'e', 3.5, 10);
-    for (let i = 0; i < 4 / TICK; i++) {
-      s.wt = 0;
-      s.q = [];
-      foe.x = 3.5;
-      foe.y = 10;
-      step(s, TICK);
-    }
-    for (const g of guards) expect(g.y).toBeGreaterThan(RIVER_BOTTOM);
-    expect(guards.every((g) => g.tid !== foe.id)).toBe(true);
-    foe.y = 18;
-    advance(s, 3);
-    expect(foe.hp).toBeLessThan(foe.max);
-    s.ents = s.ents.filter((e) => e.side === 'p' || isTower(e.u));
-    advance(s, 4);
-    const guard = guards[0];
-    expect(Math.hypot((guard?.x ?? 0) - (guard?.hx ?? 0), (guard?.y ?? 0) - (guard?.hy ?? 0))).toBeLessThan(0.8);
-  });
-
-  it('lets hunters pick flyers first', () => {
-    const s = startPlay(fight());
-    const archer = addEntity(s, 'archere', 'p', 3.5, 20);
-    addEntity(s, 'rodeur', 'e', 3.5, 18.5);
-    addEntity(s, 'chauve', 'e', 4.2, 17);
-    expect(pickTarget(s, archer)?.u).toBe('rodeur');
-    archer.pri = 'chasse';
-    expect(pickTarget(s, archer)?.u).toBe('chauve');
-  });
-
-  it('lets executioners finish the weakest and giant breakers hit the toughest', () => {
-    const s = startPlay(fight());
-    const archer = addEntity(s, 'archere', 'p', 3.5, 20);
-    const near = addEntity(s, 'rodeur', 'e', 3.5, 18.5);
-    const weak = addEntity(s, 'rodeur', 'e', 4.5, 17);
-    weak.hp = 20;
-    const brute = addEntity(s, 'brute', 'e', 2.5, 16.8);
-    expect(pickTarget(s, archer)?.id).toBe(near.id);
-    archer.pri = 'bourreau';
-    expect(pickTarget(s, archer)?.id).toBe(weak.id);
-    archer.pri = 'colosse';
-    expect(pickTarget(s, archer)?.id).toBe(brute.id);
-  });
-
   it('hits enemy towers with spells for reduced damage', () => {
     const s = startPlay(fight());
     const obelisk = s.ents.find((e) => e.u === 'obelisk');
