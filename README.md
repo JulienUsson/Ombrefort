@@ -33,6 +33,7 @@ En combat :
   - Autel (dès l'étage 3) : retirer une carte, ou sceller un pacte (le donjon perd des PV contre une relique).
 - **Draft** : la descente commence par le choix de quatre cartes, chacune entre deux propositions : d'abord une troupe qui touche les volants, puis deux troupes, puis un sort. Chaque paire contient au moins une carte commune.
 - **Cartes** : 20 cartes. Troupes : Lanciers, Archères, Lucioles, Bombardier, Faucon, Écuyers, Chevalier, Sapeur (fonce sur un bâtiment et explose), Golem, Mage de braise, Baliste, Cavalier (ne vise que les bâtiments), Prêtresse (soigne les troupes autour d'elle), Nécromante (relève deux squelettes toutes les 6 s). Sorts : Flèches, Météore, Gel, Soin, Éclair, Rage (vos troupes vont et frappent 40 % plus vite).
+- **Bestiaire** : depuis l'accueil, la carte de l'étage ou la pause, deux onglets décrivent toutes vos cartes (et le squelette invoqué) et toutes les ombres, avec leurs PV, dégâts, portée, vitesse et particularités.
 - **Deck** : le deck a 4 places, plus une tous les deux étages, jusqu'à 8. Une carte gagnée quand le deck est plein part en réserve. Entre deux étages, l'écran « Gérer le deck » permet de sortir ou faire entrer une carte, ou d'en échanger deux en touchant l'une puis l'autre. Seul le deck part au combat, et tant qu'il compte quatre cartes, la main n'en tient que trois.
 - **Exemplaires** : le butin ne donne que des cartes de niveau 1. Une carte gagnée alors qu'on la possède déjà s'ajoute à ses exemplaires : il en faut 2 pour le niveau 2, 4 pour le niveau 3, 7 pour le niveau 4 et 11 pour le niveau 5. Les cartes affichent leurs exemplaires vers le prochain niveau. Une carte au niveau 5 n'est plus proposée au butin. Chaque niveau donne +20 % de PV et de dégâts à une troupe, +25 % à un sort. Les cartes affichent leur niveau, leurs PV et leurs dégâts (ou l'effet du sort et sa zone).
 - **Donjon** : votre seule tour, en bas au centre. Ses PV passent d'un étage à l'autre, et s'il tombe, la descente est perdue.
@@ -87,6 +88,7 @@ Le workflow `Pages` publie `dist/` sur GitHub Pages à chaque push sur `main`. I
 - [x] Agencements d'étage variés, une seule tour à défendre, ombres qui surgissent partout
 - [x] Fusion des cartes en double, stats affichées sur les cartes
 - [x] Draft du deck de départ, 20 cartes dont soin, invocation et kamikaze
+- [x] Bestiaire des troupes et des ombres
 - [ ] Équilibrage : simulateur de parties automatiques en ligne de commande
 - [ ] Son et musique
 - [ ] Progression entre les descentes (déblocage de cartes)

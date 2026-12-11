@@ -35,6 +35,16 @@ export const ENEMY_NAMES: Record<EnemyId, string> = {
   colosse: 'Colosse',
 };
 
+export const SHADOWS: Record<EnemyId | 'obelisk', { name: string; desc: string }> = {
+  rodeur: { name: 'Rôdeur', desc: 'Ombre de base, rapide, en meute de trois.' },
+  chauve: { name: 'Chauve-ombre', desc: 'Volante : seules les troupes qui touchent les volants, les sorts et les tours peuvent la frapper.' },
+  cracheur: { name: 'Cracheur', desc: 'Crache de loin, sur le sol comme sur les volants.' },
+  brute: { name: 'Brute', desc: 'Lente et épaisse, frappe fort au corps à corps.' },
+  belier: { name: 'Bélier', desc: 'Ignore vos troupes et fonce sur le donjon.' },
+  colosse: { name: 'Colosse', desc: 'Le Gardien des étages 6 et 12. Ses coups touchent tout autour de lui.' },
+  obelisk: { name: "Tour d'ombre", desc: "Garde la rangée du haut. Toutes doivent tomber pour conquérir l'étage." },
+};
+
 export const GROUPS: Record<GroupEnemyId, { n: number; cost: number; from: number }> = {
   rodeur: { n: 3, cost: 2, from: 1 },
   chauve: { n: 3, cost: 2, from: 2 },
