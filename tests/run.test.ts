@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { CARDS, MAX_LEVEL, STARTER_DECK } from '../src/data/cards';
-import { BOSS_FLOORS, FLOORS, MIN_DECK } from '../src/data/run';
+import { BOSS_FLOORS, DRAFT_ROUNDS, FLOORS, MIN_DECK } from '../src/data/run';
 import { LAYOUTS } from '../src/data/layouts';
 import { UNITS } from '../src/data/units';
 import {
+  canEditDeck,
+  draftCard,
+  newRun,
   addCard,
   copiesFor,
   levelOf,
@@ -13,7 +16,6 @@ import {
   deckCards,
   endFight,
   enterRoom,
-  newRun,
   nextFloor,
   openForge,
   openPurge,
@@ -32,6 +34,7 @@ import {
 import { migrate } from '../src/run/save';
 import type { Run } from '../src/run/types';
 import { type State, TICK, canAct, cardOf, isTower, playCard, rand, step } from '../src/sim';
+import { startRun } from './helpers';
 
 function winFight(run: Run, fight: State | null): void {
   if (!fight) throw new Error('no fight');
@@ -46,8 +49,52 @@ function enter(run: Run, room: Run['doors'][number]): State | null {
 }
 
 describe('run', () => {
-  it('starts with the four starter cards and a single fight', () => {
+  it('opens a run with a draft of four picks between two cards', () => {
     const run = newRun(1);
+    expect(run.screen).toBe('draft');
+    expect(run.cards).toHaveLength(0);
+    expect(canEditDeck(run)).toBe(false);
+    const kinds: string[][] = [];
+    for (let i = 0; i < DRAFT_ROUNDS.length; i++) {
+      const offer = run.draft ?? [];
+      expect(offer).toHaveLength(2);
+      expect(new Set(offer).size).toBe(2);
+      expect(offer.some((k) => CARDS[k].rarity === 'common')).toBe(true);
+      kinds.push(offer.map((k) => CARDS[k].kind));
+      expect(draftCard(run, offer.includes('eclair') ? 'meteor' : 'eclair')).toBe(false);
+      expect(draftCard(run, offer[1]!)).toBe(true);
+    }
+    expect(kinds.slice(0, 3).flat().every((k) => k === 'troop')).toBe(true);
+    expect(kinds[3]).toEqual(['spell', 'spell']);
+    expect(run.screen).toBe('map');
+    expect(run.draft).toBeUndefined();
+    expect(run.deck).toHaveLength(4);
+    expect(new Set(run.cards.map((c) => c.key)).size).toBe(4);
+  });
+
+  it('always offers an air-hitting troop first and never a card already drafted', () => {
+    for (let seed = 1; seed <= 60; seed++) {
+      const run = newRun(seed);
+      for (const k of run.draft ?? []) {
+        const c = CARDS[k];
+        expect(c.kind === 'troop' && UNITS[c.unit].hitsAir).toBe(true);
+      }
+      while (run.screen === 'draft') {
+        const offer = run.draft ?? [];
+        for (const k of offer) expect(run.cards.some((c) => c.key === k)).toBe(false);
+        draftCard(run, offer[seed % 2]!);
+      }
+      const air = deckCards(run).filter((c) => {
+        const d = CARDS[c.key];
+        return d.kind === 'troop' && UNITS[d.unit].hitsAir;
+      });
+      expect(air.length).toBeGreaterThan(0);
+    }
+    expect(JSON.stringify(newRun(7))).toBe(JSON.stringify(newRun(7)));
+  });
+
+  it('starts with the four starter cards and a single fight', () => {
+    const run = startRun(1);
     expect(run.cards.map((c) => c.key)).toEqual([...STARTER_DECK]);
     expect(run.deck).toHaveLength(4);
     expect(run.floor).toBe(0);
@@ -55,7 +102,7 @@ describe('run', () => {
   });
 
   it('grows the deck with the card picked after a fight', () => {
-    const run = newRun(2);
+    const run = startRun(2);
     const fight = enterRoom(run, 0);
     expect(fight?.floor).toBe(1);
     winFight(run, fight);
@@ -73,7 +120,7 @@ describe('run', () => {
   });
 
   it('can skip a card reward', () => {
-    const run = newRun(3);
+    const run = startRun(3);
     winFight(run, enterRoom(run, 0));
     takeCard(run, null);
     expect(run.cards).toHaveLength(4);
@@ -81,7 +128,7 @@ describe('run', () => {
   });
 
   it('carries keep damage from one floor to the next', () => {
-    const run = newRun(4);
+    const run = startRun(4);
     const fight = enterRoom(run, 0);
     if (!fight) throw new Error('no fight');
     const king = fight.ents.find((e) => e.u === 'king');
@@ -108,7 +155,7 @@ describe('run', () => {
   });
 
   it('gives a relic, then a card after an elite', () => {
-    const run = newRun(5);
+    const run = startRun(5);
     run.floor = 3;
     winFight(run, enter(run, 'elite'));
     expect(run.reward?.relics).toHaveLength(3);
@@ -125,7 +172,7 @@ describe('run', () => {
   });
 
   it('builds doors that always include a fight and follow the unlock floors', () => {
-    const run = newRun(6);
+    const run = startRun(6);
     for (let floor = 1; floor <= FLOORS; floor++) {
       for (let i = 0; i < 20; i++) {
         const doors = rollDoors(run, floor);
@@ -142,7 +189,7 @@ describe('run', () => {
   });
 
   it('repairs the keep at the campfire', () => {
-    const run = newRun(7);
+    const run = startRun(7);
     run.keep = 1000;
     enter(run, 'camp');
     expect(run.screen).toBe('camp');
@@ -156,7 +203,7 @@ describe('run', () => {
   });
 
   it('gives two copies at the forge, up to the max level', () => {
-    const run = newRun(8);
+    const run = startRun(8);
     const card = run.cards[0];
     if (!card) throw new Error('no card');
     const levels: number[] = [];
@@ -176,7 +223,7 @@ describe('run', () => {
   });
 
   it('only removes cards above the minimum deck size', () => {
-    const run = newRun(9);
+    const run = startRun(9);
     enter(run, 'altar');
     openPurge(run);
     expect(run.screen).toBe('altar');
@@ -191,7 +238,7 @@ describe('run', () => {
   });
 
   it('trades keep health for a relic with a pact', () => {
-    const run = newRun(10);
+    const run = startRun(10);
     enter(run, 'altar');
     sealPact(run);
     expect(run.keep).toBe(UNITS.king.hp - pactCost());
@@ -206,11 +253,11 @@ describe('run', () => {
   });
 
   it('wins the run after the last boss and loses it with the keep', () => {
-    const run = newRun(11);
+    const run = startRun(11);
     run.floor = FLOORS - 1;
     winFight(run, enter(run, 'boss'));
     expect(run.screen).toBe('victory');
-    const lost = newRun(12);
+    const lost = startRun(12);
     const fight = enterRoom(lost, 0);
     if (!fight) throw new Error('no fight');
     fight.phase = 'over';
@@ -219,7 +266,7 @@ describe('run', () => {
   });
 
   it('grows the deck capacity every two floors up to eight', () => {
-    const run = newRun(30);
+    const run = startRun(30);
     const caps = [0, 1, 2, 3, 5, 7, 11].map((floor) => {
       run.floor = floor;
       return deckCapacity(run);
@@ -231,7 +278,7 @@ describe('run', () => {
   });
 
   it('sends rewards to the reserve once the deck is full and fills new slots later', () => {
-    const run = newRun(31);
+    const run = startRun(31);
     const spare = addCard(run, 'golem');
     expect(run.deck).not.toContain(spare.uid);
     run.floor = 1;
@@ -241,7 +288,7 @@ describe('run', () => {
   });
 
   it('lets the player swap cards between deck and reserve within the limits', () => {
-    const run = newRun(32);
+    const run = startRun(32);
     const golem = addCard(run, 'golem');
     const first = run.deck[0] ?? 0;
     expect(toggleDeck(run, golem.uid)).toBe(false);
@@ -257,7 +304,7 @@ describe('run', () => {
   });
 
   it('swaps a reserve card into a full deck in two taps', () => {
-    const run = newRun(35);
+    const run = startRun(35);
     const golem = addCard(run, 'golem');
     const out = run.deck[2] ?? 0;
     let pick = tapDeckCard(run, null, golem.uid);
@@ -273,7 +320,7 @@ describe('run', () => {
   });
 
   it('moves cards directly when there is room or spare cards', () => {
-    const run = newRun(36);
+    const run = startRun(36);
     run.floor = 4;
     const before = [...run.deck];
     expect(tapDeckCard(run, null, run.deck[0] ?? 0)).toBeNull();
@@ -286,7 +333,7 @@ describe('run', () => {
   });
 
   it('only sends the deck into fights', () => {
-    const run = newRun(33);
+    const run = startRun(33);
     addCard(run, 'golem');
     const fight = enter(run, 'combat');
     expect(fight?.deck).toEqual(deckCards(run));
@@ -294,23 +341,23 @@ describe('run', () => {
   });
 
   it('migrates version 1 saves', () => {
-    const v1 = newRun(34) as unknown as Record<string, unknown>;
+    const v1 = startRun(34) as unknown as Record<string, unknown>;
     const cards = [...(v1.cards as unknown[]), { uid: 9, key: 'golem', lvl: 2 }];
     const old: Record<string, unknown> = { ...v1, version: 1, deck: cards, floor: 1, screen: 'fight' };
     delete old.cards;
     const save = migrate({ run: old as never, fight: {} as never });
-    expect(save?.run.version).toBe(8);
+    expect(save?.run.version).toBe(9);
     expect(save?.run.cards).toHaveLength(5);
     expect(save?.run.deck).toHaveLength(4);
     expect(save?.fight).toBeNull();
   });
 
   it('turns older saves into one keep, without items, and restarts their fight', () => {
-    const run = newRun(35) as unknown as Record<string, unknown>;
+    const run = startRun(35) as unknown as Record<string, unknown>;
     const cards = (run.cards as Record<string, unknown>[]).map((c, i) => (i === 0 ? { ...c, item: 'siege' } : c));
     const fight = { phase: 'play' } as never;
     const save = migrate({ run: { ...run, version: 4, towers: [null, 800, 1500], cards, items: ['garde'], reward: { relics: [], items: ['chasse'], cards: ['golem'] } }, fight });
-    expect(save?.run.version).toBe(8);
+    expect(save?.run.version).toBe(9);
     expect(save?.run).not.toHaveProperty('items');
     expect(save?.run.cards.some((c) => 'item' in c)).toBe(false);
     expect(save?.run.reward).toEqual({ relics: [], cards: ['golem'] });
@@ -320,7 +367,7 @@ describe('run', () => {
   });
 
   it('fuses a card won twice into the copy already owned', () => {
-    const run = newRun(40);
+    const run = startRun(40);
     run.floor = 1;
     const first = run.cards.find((c) => c.key === 'lance');
     const twin = addCard(run, 'lance');
@@ -340,7 +387,7 @@ describe('run', () => {
   });
 
   it('never offers a card already at max level', () => {
-    const run = newRun(42);
+    const run = startRun(42);
     addCard(run, 'golem', MAX_LEVEL);
     for (let i = 0; i < 60; i++) expect(rollCards(run, 0.6)).not.toContain('golem');
     for (const c of run.cards) c.lvl = MAX_LEVEL;
@@ -352,7 +399,7 @@ describe('run', () => {
   });
 
   it('merges duplicates of older saves, keeping the deck slot', () => {
-    const run = newRun(41);
+    const run = startRun(41);
     const reserve = { uid: run.nextUid++, key: 'lance' as const, lvl: 3 };
     run.cards.push(reserve);
     const save = migrate({ run, fight: null });
@@ -365,7 +412,7 @@ describe('run', () => {
   });
 
   it('keeps the minimum collection size when merging', () => {
-    const small = newRun(43);
+    const small = startRun(43);
     small.cards = small.cards.slice(0, 3);
     small.cards.push({ ...small.cards[0]!, uid: 99 });
     mergeDuplicates(small);
@@ -373,7 +420,7 @@ describe('run', () => {
   });
 
   it('saves as plain JSON', () => {
-    const run = newRun(13);
+    const run = startRun(13);
     const fight = enterRoom(run, 0);
     const data = { run, fight };
     expect(JSON.parse(JSON.stringify(data))).toEqual(data);
@@ -381,7 +428,7 @@ describe('run', () => {
 
   it('plays a whole run with a simple bot without getting stuck', () => {
     for (const seed of [21, 22, 23]) {
-      const run = newRun(seed);
+      const run = startRun(seed);
       for (let guard = 0; guard < 200 && run.screen !== 'over' && run.screen !== 'victory'; guard++) {
         if (run.screen === 'map') {
           const fight = enterRoom(run, 0);

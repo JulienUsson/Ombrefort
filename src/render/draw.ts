@@ -51,10 +51,15 @@ export function render(c: Ctx, s: State, view: View, ptr: Pointer | null, clock:
   const byId = new Map(s.ents.map((e) => [e.id, e]));
   if (facing.size > s.ents.length * 2 + 50) for (const id of facing.keys()) if (!byId.has(id)) facing.delete(id);
   for (const e of list) {
+    const healR = UNITS[e.u].healR;
+    if (healR) circ(c, e.x, e.y, healR, `rgba(120,255,150,${0.07 + Math.sin(clock * 4) * 0.025})`);
+  }
+  for (const e of list) {
     drawUnit(c, e.u, e.x, e.y, clock, e, UNITS[e.u].building ? 0 : faceAngle(e, byId));
     const r = UNITS[e.u].r;
     const yy = e.y - (UNITS[e.u].air ? 0.35 : 0);
     if (e.frz > 0) circ(c, e.x, yy, r + 0.08, 'rgba(170,225,255,.55)');
+    if (e.rg) circ(c, e.x, yy, r + 0.1, `rgba(255,70,160,${0.25 + Math.sin(clock * 12) * 0.1})`);
     if (e.fl > 0) circ(c, e.x, yy, r, `rgba(255,255,255,${e.fl * 4})`);
   }
   for (const p of s.proj) drawProjectile(c, p);

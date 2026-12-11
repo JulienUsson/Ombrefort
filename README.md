@@ -1,6 +1,6 @@
 # Ombrefort
 
-Jeu de cartes en temps réel, entre tower defense et roguelike. Vous descendez les douze étages d'un donjon envahi par les ombres. Vous partez avec quatre cartes, votre collection grandit à chaque étage et vous choisissez celles qui partent au combat, et votre donjon garde ses blessures d'un combat à l'autre jusqu'au Gardien du douzième étage.
+Jeu de cartes en temps réel, entre tower defense et roguelike. Vous descendez les douze étages d'un donjon envahi par les ombres. Vous choisissez quatre cartes de départ, votre collection grandit à chaque étage et vous choisissez celles qui partent au combat, et votre donjon garde ses blessures d'un combat à l'autre jusqu'au Gardien du douzième étage.
 
 Le jeu est une PWA : sur téléphone, on l'installe depuis le navigateur et il fonctionne hors ligne.
 
@@ -31,7 +31,9 @@ En combat :
   - Élite (dès l'étage 3) : un assaut renforcé, une relique puis une carte, souvent rare.
   - Feu de camp (dès l'étage 2) : réparer le donjon, ou donner 2 exemplaires à une carte.
   - Autel (dès l'étage 3) : retirer une carte, ou sceller un pacte (le donjon perd des PV contre une relique).
-- **Deck** : on part de Lanciers, Archères, Lucioles et Météore. Le deck a 4 places, plus une tous les deux étages, jusqu'à 8. Une carte gagnée quand le deck est plein part en réserve. Entre deux étages, l'écran « Gérer le deck » permet de sortir ou faire entrer une carte, ou d'en échanger deux en touchant l'une puis l'autre. Seul le deck part au combat, et tant qu'il compte quatre cartes, la main n'en tient que trois.
+- **Draft** : la descente commence par le choix de quatre cartes, chacune entre deux propositions : d'abord une troupe qui touche les volants, puis deux troupes, puis un sort. Chaque paire contient au moins une carte commune.
+- **Cartes** : 20 cartes. Troupes : Lanciers, Archères, Lucioles, Bombardier, Faucon, Écuyers, Chevalier, Sapeur (fonce sur un bâtiment et explose), Golem, Mage de braise, Baliste, Cavalier (ne vise que les bâtiments), Prêtresse (soigne les troupes autour d'elle), Nécromante (relève deux squelettes toutes les 6 s). Sorts : Flèches, Météore, Gel, Soin, Éclair, Rage (vos troupes vont et frappent 40 % plus vite).
+- **Deck** : le deck a 4 places, plus une tous les deux étages, jusqu'à 8. Une carte gagnée quand le deck est plein part en réserve. Entre deux étages, l'écran « Gérer le deck » permet de sortir ou faire entrer une carte, ou d'en échanger deux en touchant l'une puis l'autre. Seul le deck part au combat, et tant qu'il compte quatre cartes, la main n'en tient que trois.
 - **Exemplaires** : le butin ne donne que des cartes de niveau 1. Une carte gagnée alors qu'on la possède déjà s'ajoute à ses exemplaires : il en faut 2 pour le niveau 2, 4 pour le niveau 3, 7 pour le niveau 4 et 11 pour le niveau 5. Les cartes affichent leurs exemplaires vers le prochain niveau. Une carte au niveau 5 n'est plus proposée au butin. Chaque niveau donne +20 % de PV et de dégâts à une troupe, +25 % à un sort. Les cartes affichent leur niveau, leurs PV et leurs dégâts (ou l'effet du sort et sa zone).
 - **Donjon** : votre seule tour, en bas au centre. Ses PV passent d'un étage à l'autre, et s'il tombe, la descente est perdue.
 - **Sauvegarde** : la partie est enregistrée dans le navigateur entre les étages et pendant les combats.
@@ -84,6 +86,7 @@ Le workflow `Pages` publie `dist/` sur GitHub Pages à chaque push sur `main`. I
 - [x] Combats offensifs : détruire toutes les tours ennemies, couloirs séparés
 - [x] Agencements d'étage variés, une seule tour à défendre, ombres qui surgissent partout
 - [x] Fusion des cartes en double, stats affichées sur les cartes
+- [x] Draft du deck de départ, 20 cartes dont soin, invocation et kamikaze
 - [ ] Équilibrage : simulateur de parties automatiques en ligne de commande
 - [ ] Son et musique
 - [ ] Progression entre les descentes (déblocage de cartes)

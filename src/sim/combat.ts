@@ -1,8 +1,8 @@
 import { AGGRO_RANGE, COLS, RIVER_BOTTOM, RIVER_MID, RIVER_TOP, ROWS } from '../data/arena';
-import { CARDS, TOWER_SPELL_MULT, levelMult } from '../data/cards';
+import { CARDS, RAGE_MULT, TOWER_SPELL_MULT, levelMult } from '../data/cards';
 import { UNITS } from '../data/units';
-import { isTower, laneOf } from './state';
-import type { CardId, Entity, Side, State } from './types';
+import { addEntity, isTower, laneOf } from './state';
+import type { CardId, Entity, Side, State, UnitDef } from './types';
 
 export const gap = (a: Entity, b: Entity): number => Math.hypot(a.x - b.x, a.y - b.y) - UNITS[a.u].r - UNITS[b.u].r;
 
@@ -109,6 +109,12 @@ export function castSpell(s: State, key: CardId, lvl: number, x: number, y: numb
     s.fx.push({ k: 'heal', x, y, r: c.radius, t: 0, d: 0.7, c: '120,255,150' });
     return;
   }
+  if (c.effect === 'rage') {
+    const t = (c.rage ?? 0) * levelMult(key, lvl);
+    for (const o of s.ents) if (o.side === 'p' && !UNITS[o.u].building && inside(o)) o.rg = Math.max(o.rg ?? 0, t);
+    s.fx.push({ k: 'heal', x, y, r: c.radius, t: 0, d: 0.7, c: '255,80,160' });
+    return;
+  }
   if (c.effect === 'bolt') {
     const hits = s.ents
       .filter((o) => o.side === 'e' && inside(o))
@@ -140,7 +146,11 @@ export function think(s: State, e: Entity, dt: number, byId: Map<number, Entity>
     e.frz -= dt;
     return;
   }
-  e.cd -= dt;
+  const rate = e.rg ? RAGE_MULT : 1;
+  if (e.rg) e.rg = e.rg > dt ? e.rg - dt : 0;
+  if (d.heal) mend(s, e, d.heal * e.pow * dt, d.healR ?? 0);
+  if (d.summon) raise(s, e, d.summon, dt);
+  e.cd -= dt * rate;
   e.rt -= dt;
   let t = byId.get(e.tid) ?? null;
   const locked = !!t && t.hp > 0 && e.lk === t.id;
@@ -173,9 +183,31 @@ export function think(s: State, e: Entity, dt: number, byId: Map<number, Entity>
     } else {
       strike(s, e.side, t, dmg, t.x, t.y, d.splash ?? 0, !!d.hitsAir);
     }
+    if (d.kamikaze) e.hp = 0;
   } else if (d.spd > 0) {
-    walk(s, e, t.x, t.y, dt);
+    walk(s, e, t.x, t.y, dt * rate);
   }
+}
+
+function mend(s: State, e: Entity, amount: number, r: number): void {
+  for (const o of s.ents) {
+    if (o.side !== e.side || o.hp <= 0 || o.hp >= o.max || UNITS[o.u].building) continue;
+    if (Math.hypot(o.x - e.x, o.y - e.y) <= r + UNITS[o.u].r) o.hp = Math.min(o.max, o.hp + amount);
+  }
+}
+
+function raise(s: State, e: Entity, sm: NonNullable<UnitDef['summon']>, dt: number): void {
+  e.sm = (e.sm ?? sm.every * 0.5) - dt;
+  if (e.sm > 0) return;
+  e.sm = sm.every;
+  const mult = e.side === 'p' ? e.pow / s.mods.dmg : 1;
+  const dy = e.side === 'p' ? -0.6 : 0.6;
+  for (let i = 0; i < sm.n; i++) {
+    const x = Math.max(0.5, Math.min(COLS - 0.5, e.x + (i - (sm.n - 1) / 2) * 0.8));
+    const o = addEntity(s, sm.u, e.side, x, e.y + dy, mult);
+    o.ln = e.ln;
+  }
+  s.fx.push({ k: 'puff', x: e.x, y: e.y + dy, r: 0.8, t: 0, d: 0.5, c: '170,140,220' });
 }
 
 const towerInLane = (s: State, o: Entity, ln: number): boolean => {
