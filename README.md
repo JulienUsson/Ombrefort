@@ -30,6 +30,12 @@ En combat :
   - Feu de camp (dès l'étage 2) : réparer les tours, ou améliorer une carte jusqu'au niveau 3.
   - Autel (dès l'étage 3) : retirer une carte, ou sceller un pacte (le donjon perd des PV contre une relique).
 - **Deck** : on part de Lanciers, Archères, Lucioles et Météore. Le deck a 4 places, plus une tous les deux étages, jusqu'à 8. Une carte gagnée quand le deck est plein part en réserve. Entre deux étages, l'écran « Gérer le deck » permet de sortir ou faire entrer une carte, ou d'en échanger deux en touchant l'une puis l'autre. Seul le deck part au combat, et tant qu'il compte quatre cartes, la main n'en tient que trois.
+- **Objets** : un objet s'équipe sur une carte de troupe et change ses priorités. On en a deux au départ, et les élites et le Gardien en proposent d'autres. On les équipe entre deux étages, depuis « Équiper les troupes » sur la carte du donjon.
+  - Bannière de siège : ignore les ombres et fonce sur les tours ennemies.
+  - Cor de garde : reste de son côté de la rivière, défend, puis revient à son poste.
+  - Œil du chasseur : vise les volants en priorité.
+  - Lame du bourreau : vise l'ennemi le plus affaibli.
+  - Brise-géant : vise l'ennemi le plus robuste.
 - **Tours** : leurs PV passent d'un étage à l'autre. Une tour détruite reste en ruine jusqu'au prochain feu de camp. Si le donjon tombe, la descente est perdue.
 - **Sauvegarde** : la partie est enregistrée dans le navigateur entre les étages et pendant les combats.
 
@@ -79,6 +85,7 @@ Le workflow `Pages` publie `dist/` sur GitHub Pages à chaque push sur `main`. I
 - [x] Descente roguelike : étages, deck qui grandit, reliques, feu de camp, autel
 - [x] Gestion du deck et de la réserve
 - [x] Combats offensifs : détruire le Cœur d'ombre, deux couloirs séparés
+- [x] Objets à équiper pour régler les priorités des troupes
 - [ ] Équilibrage : simulateur de parties automatiques en ligne de commande
 - [ ] Son et musique
 - [ ] Progression entre les descentes (déblocage de cartes)

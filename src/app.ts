@@ -13,14 +13,17 @@ import {
   repairTowers,
   sealPact,
   startFight,
+  equipItem,
   takeCard,
+  takeItem,
   tapDeckCard,
+  unequipItem,
   takeRelic,
   upgradeCard,
 } from './run/run';
 import { type Save, bestFloor, clearSave, loadSave, recordFloor, writeSave } from './run/save';
 import type { Run } from './run/types';
-import { type CardId, type RelicId, type State, step, titleScene } from './sim';
+import { type CardId, type ItemId, type RelicId, type State, step, titleScene } from './sim';
 
 const AUTOSAVE_SECONDS = 3;
 
@@ -45,6 +48,10 @@ export type Action =
   | 'resume'
   | 'abandon'
   | 'toggle'
+  | 'equip'
+  | 'item-pick'
+  | 'equip-card'
+  | 'item'
   | 'call';
 
 export class App {
@@ -56,6 +63,8 @@ export class App {
   version = 0;
   saved: Save | null = loadSave();
   pick: number | null = null;
+  equipOpen = false;
+  itemPick: ItemId | null = null;
   best = bestFloor();
   private sinceSave = 0;
 
@@ -108,6 +117,7 @@ export class App {
         this.fight = null;
         this.saved = null;
         this.deckOpen = false;
+        this.equipOpen = false;
         break;
       case 'continue':
         this.resume();
@@ -116,6 +126,7 @@ export class App {
         this.run = null;
         this.fight = null;
         this.deckOpen = false;
+        this.equipOpen = false;
         this.saved = loadSave();
         this.touch();
         return;
@@ -123,11 +134,21 @@ export class App {
         if (!run) return;
         this.pauseFight();
         this.deckOpen = true;
+        this.equipOpen = false;
         this.pick = null;
+        this.touch();
+        return;
+      case 'equip':
+        if (!run) return;
+        this.pauseFight();
+        this.equipOpen = true;
+        this.deckOpen = false;
+        this.itemPick = null;
         this.touch();
         return;
       case 'close':
         this.deckOpen = false;
+        this.equipOpen = false;
         this.touch();
         return;
       case 'pause':
@@ -137,6 +158,7 @@ export class App {
       case 'resume':
         if (this.fight) this.fight.paused = false;
         this.deckOpen = false;
+        this.equipOpen = false;
         this.touch();
         return;
       case 'call':
@@ -148,6 +170,7 @@ export class App {
         run.screen = 'over';
         this.fight = null;
         this.deckOpen = false;
+        this.equipOpen = false;
         break;
       default:
         if (run) this.runAction(run, action, arg);
@@ -192,6 +215,19 @@ export class App {
         break;
       case 'toggle':
         this.pick = tapDeckCard(run, this.pick, Number(arg));
+        break;
+      case 'item':
+        takeItem(run, (arg || null) as ItemId | null);
+        break;
+      case 'item-pick':
+        this.itemPick = this.itemPick === arg ? null : (arg as ItemId);
+        break;
+      case 'equip-card':
+        if (this.itemPick) {
+          if (equipItem(run, Number(arg), this.itemPick)) this.itemPick = null;
+        } else {
+          unequipItem(run, Number(arg));
+        }
         break;
       default:
         break;

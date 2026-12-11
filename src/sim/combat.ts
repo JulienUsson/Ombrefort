@@ -1,5 +1,6 @@
 import { AGGRO_RANGE, BRIDGES, COLS, LANES, RIVER_BOTTOM, RIVER_MID, RIVER_TOP, ROWS } from '../data/arena';
 import { CARDS, TOWER_SPELL_MULT, levelMult } from '../data/cards';
+import { GUARD_RANGE } from '../data/items';
 import { UNITS } from '../data/units';
 import { isTower } from './state';
 import type { CardId, Entity, Side, State } from './types';
@@ -11,21 +12,34 @@ export const canHit = (e: Entity, o: Entity): boolean =>
 
 export const sameLane = (e: Entity, o: Entity): boolean => e.ln < 0 || o.ln < 0 || e.ln === o.ln;
 
-export function pickTarget(s: State, e: Entity): Entity | null {
+function allowed(e: Entity, o: Entity, g: number): boolean {
   const d = UNITS[e.u];
+  const building = !!UNITS[o.u].building;
+  if (d.spd === 0) return g <= d.rng;
+  if (!sameLane(e, o)) return false;
+  if (e.pri === 'siege') return building;
+  if (e.pri === 'garde') return !building && o.y >= RIVER_TOP && g <= GUARD_RANGE;
+  return building || g <= AGGRO_RANGE;
+}
+
+function rank(e: Entity, o: Entity, g: number): number {
+  const unit = !UNITS[o.u].building;
+  if (e.pri === 'chasse' && UNITS[o.u].air) return g - 1000;
+  if (e.pri === 'bourreau' && unit) return o.hp - 1e6;
+  if (e.pri === 'colosse' && unit) return -o.hp - 1e6;
+  return g;
+}
+
+export function pickTarget(s: State, e: Entity): Entity | null {
   let best: Entity | null = null;
   let bd = Infinity;
   for (const o of s.ents) {
     if (o.side === e.side || o.hp <= 0 || !canHit(e, o)) continue;
     const g = gap(e, o);
-    if (d.spd === 0) {
-      if (g > d.rng) continue;
-    } else {
-      if (!sameLane(e, o)) continue;
-      if (!UNITS[o.u].building && g > AGGRO_RANGE) continue;
-    }
-    if (g < bd) {
-      bd = g;
+    if (!allowed(e, o, g)) continue;
+    const r = rank(e, o, g);
+    if (r < bd) {
+      bd = r;
       best = o;
     }
   }
@@ -138,7 +152,14 @@ export function think(s: State, e: Entity, dt: number, byId: Map<number, Entity>
     e.rt = 0.3;
     e.tid = t ? t.id : 0;
   }
-  if (!t) return;
+  if (t && e.pri === 'garde' && t.y < RIVER_TOP) {
+    t = null;
+    e.tid = 0;
+  }
+  if (!t) {
+    if (e.hx !== undefined && e.hy !== undefined && d.spd > 0) walk(e, e.hx, e.hy, dt);
+    return;
+  }
   if (gap(e, t) <= d.rng) {
     if (e.cd > 0) return;
     e.cd = d.hit;
@@ -161,16 +182,20 @@ export function think(s: State, e: Entity, dt: number, byId: Map<number, Entity>
       strike(s, e.side, t, dmg, t.x, t.y, d.splash ?? 0, !!d.hitsAir);
     }
   } else if (d.spd > 0) {
-    const [px, wy] = waypoint(e, t.x, t.y);
-    const wx = intoLane(e, px);
-    const dx = wx - e.x;
-    const dy = wy - e.y;
-    const l = Math.hypot(dx, dy);
-    if (l > 1e-3) {
-      const m = Math.min(d.spd * dt, l);
-      e.x += (dx / l) * m;
-      e.y += (dy / l) * m;
-    }
+    walk(e, t.x, t.y, dt);
+  }
+}
+
+function walk(e: Entity, tx: number, ty: number, dt: number): void {
+  const [px, wy] = waypoint(e, tx, ty);
+  const wx = intoLane(e, px);
+  const dx = wx - e.x;
+  const dy = wy - e.y;
+  const l = Math.hypot(dx, dy);
+  if (l > 1e-3) {
+    const m = Math.min(UNITS[e.u].spd * dt, l);
+    e.x += (dx / l) * m;
+    e.y += (dy / l) * m;
   }
 }
 
