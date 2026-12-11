@@ -1,15 +1,41 @@
-import { AMPLE_MANA, ASSAULT_DELAY, COLS, ENEMY_KEEP, ENEMY_TOWERS, KING_POS, MANA_START, SIDE_TOWERS } from '../data/arena';
+import { AMPLE_MANA, ASSAULT_DELAY, COLS, ENEMY_ROW_Y, KING_POS, LANE_EDGE, MANA_START } from '../data/arena';
+import { FIRST_LAYOUT, LAYOUTS, SHARED_TOWER } from '../data/layouts';
 import { MAX_HAND } from '../data/run';
-import { ELITE_HP_MULT, ENEMY_DMG_PER_FLOOR, ENEMY_HP_PER_FLOOR, STRUCTURE_HP_PER_FLOOR, UNITS } from '../data/units';
+import { ELITE_HP_MULT, ENEMY_DMG_PER_FLOOR, ENEMY_HP_PER_FLOOR, STRUCTURE_HP_PER_FLOOR, TOWER_COUNT_HP, UNITS } from '../data/units';
 import { normalizeSeed, shuffle } from './rng';
-import type { CardInst, Entity, FightSetup, Mods, RelicId, Side, State, TowerId, UnitId } from './types';
+import type { CardInst, Entity, FightSetup, Lane, Mods, RelicId, Side, State, TowerId, UnitId } from './types';
 import { makeWaves } from './waves';
 
-export const isTower = (u: UnitId): u is TowerId => u === 'tower' || u === 'king' || u === 'obelisk' || u === 'coeur';
+export const isTower = (u: UnitId): u is TowerId => u === 'king' || u === 'obelisk';
 
-export const isKeep = (u: UnitId): boolean => u === 'king' || u === 'coeur';
+export const isKeep = (u: UnitId): boolean => u === 'king';
 
-export const laneOf = (x: number): number => (x < COLS / 2 ? 0 : 1);
+export function lanesFor(bridges: readonly number[]): Lane[] {
+  const b = [...bridges].sort((p, q) => p - q);
+  return b.map((x, i) => ({
+    x,
+    min: i === 0 ? LANE_EDGE : (b[i - 1]! + x) / 2,
+    max: i === b.length - 1 ? COLS - LANE_EDGE : (x + b[i + 1]!) / 2,
+  }));
+}
+
+export function laneOf(s: State, x: number): number {
+  let best = -1;
+  let bd = Infinity;
+  s.lanes.forEach((l, i) => {
+    const d = Math.abs(l.x - x);
+    if (d < bd) {
+      bd = d;
+      best = i;
+    }
+  });
+  return best;
+}
+
+function towerLane(s: State, x: number): number {
+  const d = s.lanes.map((l) => Math.abs(l.x - x)).sort((p, q) => p - q);
+  return d.length > 1 && d[1]! - d[0]! < SHARED_TOWER ? -1 : laneOf(s, x);
+}
 
 export function relicMods(relics: readonly RelicId[]): Mods {
   const m: Mods = { dmg: 1, hp: 1, tdmg: 1, sdmg: 1, regen: 1 };
@@ -38,7 +64,7 @@ export function addEntity(s: State, u: UnitId, side: Side, x: number, y: number,
     pow = s.mods.dmg * mult;
   }
   const hp = Math.round(def.hp * hpMult);
-  const ln = isKeep(u) ? -1 : laneOf(x);
+  const ln = isKeep(u) ? -1 : u === 'obelisk' ? towerLane(s, x) : laneOf(s, x);
   const e: Entity = { id: s.nid++, u, side, ln, x, y, hp, max: hp, pow, cd: def.hit * 0.5, tid: 0, rt: 0, frz: 0, fl: 0, atk: 0 };
   s.ents.push(e);
   return e;
@@ -64,6 +90,8 @@ export function emptyState(seed: number): State {
     fx: [],
     del: [],
     ruins: [],
+    lanes: [],
+    layout: '',
     deck: [],
     hand: [],
     cyc: [],
@@ -76,21 +104,20 @@ export function emptyState(seed: number): State {
   };
 }
 
-export function placeTowers(s: State, towers: FightSetup['towers']): void {
-  SIDE_TOWERS.forEach((t, i) => {
-    const hp = towers[i as 0 | 1];
-    if (hp === null || hp <= 0) {
-      s.ruins.push({ x: t.x, y: t.y, r: UNITS.tower.r });
-      return;
-    }
-    addEntity(s, 'tower', 'p', t.x, t.y).hp = Math.min(UNITS.tower.hp, hp);
-  });
-  addEntity(s, 'king', 'p', KING_POS.x, KING_POS.y).hp = Math.min(UNITS.king.hp, towers[2]);
+export function setLayout(s: State, index: number): void {
+  const layout = LAYOUTS[index] ?? LAYOUTS[FIRST_LAYOUT]!;
+  s.layout = layout.name;
+  s.lanes = lanesFor(layout.bridges);
+  const share = TOWER_COUNT_HP[layout.towers.length] ?? 1;
+  for (const x of layout.towers) {
+    const t = addEntity(s, 'obelisk', 'e', x, ENEMY_ROW_Y);
+    t.hp = t.max = Math.round(t.max * share);
+    t.pow *= share;
+  }
 }
 
-export function placeEnemy(s: State): void {
-  for (const t of ENEMY_TOWERS) addEntity(s, 'obelisk', 'e', t.x, t.y);
-  addEntity(s, 'coeur', 'e', ENEMY_KEEP.x, ENEMY_KEEP.y);
+export function placeKeep(s: State, hp: number): void {
+  addEntity(s, 'king', 'p', KING_POS.x, KING_POS.y).hp = Math.max(1, Math.min(UNITS.king.hp, hp));
 }
 
 export function createFight(setup: FightSetup): State {
@@ -106,8 +133,8 @@ export function createFight(setup: FightSetup): State {
   const n = handSize(order.length);
   s.hand = order.slice(0, n);
   s.cyc = order.slice(n);
-  placeTowers(s, setup.towers);
-  placeEnemy(s);
+  setLayout(s, setup.layout);
+  placeKeep(s, setup.keep);
   const waves = makeWaves(s);
   s.q = waves.shift() ?? [];
   s.waves = waves;
@@ -119,10 +146,6 @@ export const cardOf = (s: State, uid: number): CardInst | undefined => s.deck.fi
 
 export const enemiesAlive = (s: State): number => s.ents.filter((e) => e.side === 'e' && e.hp > 0 && !isTower(e.u)).length;
 
-export const towersStanding = (s: State): number => s.ents.filter((e) => e.side === 'p' && isTower(e.u)).length;
+export const towersLeft = (s: State): number => s.ents.filter((e) => e.u === 'obelisk' && e.hp > 0).length;
 
-export function towerHp(s: State): FightSetup['towers'] {
-  const side = (x: number) => s.ents.find((e) => e.u === 'tower' && e.x === x)?.hp ?? null;
-  const [left, right] = SIDE_TOWERS;
-  return [side(left.x), side(right.x), Math.max(0, s.ents.find((e) => e.u === 'king')?.hp ?? 0)];
-}
+export const keepHp = (s: State): number => Math.max(0, s.ents.find((e) => e.u === 'king')?.hp ?? 0);

@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { AMPLE_MANA, BRIDGES, DEPLOY_MIN_Y, LANES, MANA_MAX, MANA_START, RIVER_BOTTOM, RIVER_TOP, WAVE_LULL } from '../src/data/arena';
+import { AMPLE_MANA, DEPLOY_MIN_Y, MANA_MAX, MANA_START, RIVER_BOTTOM, RIVER_TOP, SPAWN_ZONE, WAVE_LULL } from '../src/data/arena';
+import { LAYOUTS } from '../src/data/layouts';
 import { CARDS, STARTER_DECK, TOWER_SPELL_MULT } from '../src/data/cards';
 import { UNITS } from '../src/data/units';
 import { TICK, addEntity, advance, isTower, nextWave, playCard, step } from '../src/sim';
 import { pickTarget } from '../src/sim/combat';
 import { deckOf, fight, inHand, runUntilDone, startPlay } from './helpers';
+
+const LANES = fight().lanes;
+const BRIDGES = LANES.map((l) => l.x);
+const lane = (i: number) => LANES[i]!;
 
 describe('fight', () => {
   it('is deterministic for a given seed and inputs', () => {
@@ -27,7 +32,7 @@ describe('fight', () => {
     expect(new Set([...big.hand, ...big.cyc]).size).toBe(7);
   });
 
-  it('keeps shadows coming without a pause until the heart falls', () => {
+  it('keeps shadows coming without a pause until the towers fall', () => {
     const s = fight();
     advance(s, 6);
     expect(s.phase).toBe('play');
@@ -43,7 +48,7 @@ describe('fight', () => {
     expect(s.wave).toBeGreaterThan(before);
   });
 
-  it('keeps sending bigger waves until the enemy heart falls', () => {
+  it('keeps sending bigger waves until the enemy towers fall', () => {
     const s = fight({ floor: 5 });
     const size = (q: { n: number }[]) => q.reduce((t, g) => t + g.n, 0);
     const first = size(s.q);
@@ -52,25 +57,83 @@ describe('fight', () => {
     expect(size(nextWave(s))).toBeGreaterThan(first);
   });
 
-  it('cannot win without troops: the towers never take the enemy heart', () => {
+  it('cannot win without troops: the keep never reaches the enemy towers', () => {
     for (let seed = 1; seed <= 5; seed++) {
       const s = fight({ seed });
       runUntilDone(s, 200);
       expect(s.phase).not.toBe('won');
-      expect(s.ents.find((e) => e.u === 'coeur')?.hp).toBe(s.ents.find((e) => e.u === 'coeur')?.max);
+      for (const t of s.ents.filter((e) => e.u === 'obelisk')) expect(t.hp).toBe(t.max);
     }
   });
 
-  it('wins the floor when the enemy heart falls and clears the shadows', () => {
-    const s = startPlay(fight());
+  it('wins the floor only once every enemy tower has fallen, and clears the shadows', () => {
+    const s = startPlay(fight({ layout: 3 }));
     addEntity(s, 'rodeur', 'e', 3.5, 12);
-    const heart = s.ents.find((e) => e.u === 'coeur');
-    if (!heart) throw new Error('no heart');
-    heart.hp = 0;
+    const towers = s.ents.filter((e) => e.u === 'obelisk');
+    expect(towers).toHaveLength(3);
+    for (const t of towers.slice(0, 2)) t.hp = 0;
+    step(s, TICK);
+    expect(s.phase).toBe('play');
+    towers[2]!.hp = 0;
     step(s, TICK);
     expect(s.phase).toBe('won');
     expect(s.ents.some((e) => e.side === 'e')).toBe(false);
     expect(s.kills).toBe(0);
+  });
+
+  it('builds each layout: one bridge and lane per entry, a row of enemy towers, a single keep', () => {
+    LAYOUTS.forEach((layout, i) => {
+      const s = fight({ layout: i });
+      expect(s.layout).toBe(layout.name);
+      expect(s.lanes.map((l) => l.x)).toEqual([...layout.bridges].sort((a, b) => a - b));
+      const towers = s.ents.filter((e) => e.u === 'obelisk');
+      expect(towers.map((t) => t.x)).toEqual(layout.towers);
+      expect(new Set(towers.map((t) => t.y)).size).toBe(1);
+      expect(s.ents.filter((e) => e.side === 'p')).toHaveLength(1);
+      expect(s.ents.find((e) => e.side === 'p')?.u).toBe('king');
+      for (const t of towers) {
+        const own = t.ln < 0 ? s.lanes.filter((l) => t.x >= l.min - 0.5 && t.x <= l.max + 0.5) : [s.lanes[t.ln]];
+        expect(own.length).toBeGreaterThan(0);
+      }
+    });
+    expect(fight({ layout: 5 }).ents.find((e) => e.u === 'obelisk' && e.x === 9)?.ln).toBe(-1);
+  });
+
+  it('spawns shadows anywhere in the enemy half of their lane', () => {
+    const s = startPlay(fight({ layout: 3 }));
+    const spots = new Set<string>();
+    for (let i = 0; i < 40; i++) {
+      s.q = [{ t: 0, u: 'colosse', n: 1, ln: i % 3 }];
+      s.wt = 0;
+      step(s, TICK);
+      const foe = s.ents.find((e) => e.u === 'colosse');
+      if (!foe) throw new Error('no spawn');
+      const l = s.lanes[foe.ln]!;
+      expect(foe.ln).toBe(i % 3);
+      expect(foe.y).toBeGreaterThanOrEqual(SPAWN_ZONE.top - 0.5);
+      expect(foe.y).toBeLessThan(RIVER_TOP);
+      expect(foe.x).toBeGreaterThanOrEqual(l.min - 1e-9);
+      expect(foe.x).toBeLessThanOrEqual(l.max + 1e-9);
+      spots.add(`${Math.round(foe.x)},${Math.round(foe.y)}`);
+      s.ents = s.ents.filter((e) => e.u !== 'colosse');
+    }
+    expect(spots.size).toBeGreaterThan(15);
+  });
+
+  it('sends the troops of a cleared lane to the nearest lane with towers left', () => {
+    const s = startPlay(fight({ layout: 3 }));
+    const lancer = addEntity(s, 'lancier', 'p', 3, 18);
+    expect(lancer.ln).toBe(0);
+    s.ents.find((e) => e.u === 'obelisk' && e.x === 3)!.hp = 0;
+    step(s, TICK);
+    s.phase = 'play';
+    for (let i = 0; i < 12 / TICK; i++) {
+      s.wt = 0;
+      s.q = [];
+      step(s, TICK);
+    }
+    expect(lancer.ln).toBe(1);
+    expect(Math.abs(lancer.x - 9)).toBeLessThan(3);
   });
 
   it('keeps shadows coming out of a lane whose obelisk has fallen', () => {
@@ -81,9 +144,9 @@ describe('fight', () => {
     step(s, TICK);
     s.phase = 'play';
     s.q = [
-      { t: 0, u: 'rodeur', n: 4, x: BRIDGES[0] },
-      { t: 0, u: 'rodeur', n: 3, x: BRIDGES[1] },
-      { t: 0, u: 'colosse', n: 1, x: BRIDGES[0] },
+      { t: 0, u: 'rodeur', n: 4, ln: 0 },
+      { t: 0, u: 'rodeur', n: 3, ln: 1 },
+      { t: 0, u: 'colosse', n: 1, ln: 0 },
     ];
     step(s, TICK);
     const foes = s.ents.filter((e) => e.side === 'e' && !isTower(e.u));
@@ -97,7 +160,7 @@ describe('fight', () => {
     const s = startPlay(fight());
     inHand(s, 'golem');
     s.mana = MANA_MAX;
-    playCard(s, 0, BRIDGES[0], 20);
+    playCard(s, 0, lane(0).x, 20);
     const obelisk = s.ents.find((e) => e.u === 'obelisk' && e.ln === 0);
     if (!obelisk) throw new Error('no obelisk');
     s.q = [];
@@ -111,8 +174,8 @@ describe('fight', () => {
 
   it('ignores enemies in the other lane', () => {
     const s = startPlay(fight());
-    const lancer = addEntity(s, 'lancier', 'p', LANES[0].max, 20);
-    addEntity(s, 'rodeur', 'e', LANES[1].min, 20);
+    const lancer = addEntity(s, 'lancier', 'p', lane(0).max - 1, 20);
+    addEntity(s, 'rodeur', 'e', lane(1).min + 1, 20);
     expect(lancer.ln).toBe(0);
     expect(pickTarget(s, lancer)?.u).not.toBe('rodeur');
   });
@@ -120,10 +183,7 @@ describe('fight', () => {
   it('never lets a unit drift away from its lane nor cross into the other one', () => {
     const s = fight({ seed: 9, floor: 4, deck: deckOf(['lance', 'golem', 'lucio', 'faucon', 'bomb', 'arch']) });
     const outside = new Map<number, number>();
-    const away = (x: number, ln: number) => {
-      const lane = LANES[ln as 0 | 1];
-      return Math.max(0, lane.min - x, x - lane.max);
-    };
+    const away = (x: number, ln: number) => Math.max(0, lane(ln).min - x, x - lane(ln).max);
     let n = 0;
     for (let i = 0; i < 150 / TICK && (s.phase === 'play' || s.phase === 'between'); i++) {
       if (i % 90 === 0) {
@@ -134,9 +194,9 @@ describe('fight', () => {
       for (const e of s.ents) {
         if (UNITS[e.u].spd === 0 || e.ln < 0) continue;
         const d = away(e.x, e.ln);
-        expect(d).toBeLessThanOrEqual((outside.get(e.id) ?? d) + 1e-9);
-        expect(e.ln === 0 ? e.x < 9 + 2 : e.x > 9 - 2).toBe(true);
-        outside.set(e.id, d);
+        const key = e.id * 10 + e.ln;
+        expect(d).toBeLessThanOrEqual((outside.get(key) ?? d) + 1e-9);
+        outside.set(key, d);
         n++;
       }
     }
@@ -153,7 +213,7 @@ describe('fight', () => {
     expect(golem.x).toBeCloseTo(8.6);
     expect(golem.ln).toBe(0);
     advance(s, 8);
-    expect(golem.x).toBeLessThanOrEqual(LANES[0].max + 1e-9);
+    expect(golem.x).toBeLessThanOrEqual(lane(0).max + 1e-9);
     expect(golem.y).toBeLessThan(20);
   });
 
@@ -229,15 +289,15 @@ describe('fight', () => {
     expect(e.hp).toBeLessThan(e.max);
   });
 
-  it('heals towers and troops in range', () => {
+  it('heals the keep and troops in range', () => {
     const s = fight();
-    const tower = s.ents.find((e) => e.u === 'tower');
-    if (!tower) throw new Error('no tower');
-    tower.hp = 500;
+    const king = s.ents.find((e) => e.u === 'king');
+    if (!king) throw new Error('no keep');
+    king.hp = 500;
     inHand(s, 'soin');
     s.mana = MANA_MAX;
-    playCard(s, 0, tower.x, tower.y);
-    expect(tower.hp).toBe(850);
+    playCard(s, 0, king.x, king.y);
+    expect(king.hp).toBe(850);
   });
 
   it('strikes the three toughest enemies with lightning', () => {
@@ -251,17 +311,16 @@ describe('fight', () => {
     for (const e of big) expect(e.hp).toBeLessThan(e.max);
   });
 
-  it('starts with destroyed towers in ruins', () => {
-    const s = fight({ towers: [null, 900, 2000] });
-    expect(s.ents.filter((e) => e.u === 'tower')).toHaveLength(1);
-    expect(s.ruins).toHaveLength(1);
-    expect(s.ents.find((e) => e.u === 'king')?.hp).toBe(2000);
+  it('starts with the keep health carried by the run', () => {
+    const s = fight({ keep: 900 });
+    expect(s.ents.find((e) => e.u === 'king')?.hp).toBe(900);
+    expect(fight({ keep: 99999 }).ents.find((e) => e.u === 'king')?.hp).toBe(UNITS.king.hp);
   });
 
   it('applies relics to the fight', () => {
     const s = fight({ relics: ['ample', 'tdmg'] });
     expect(s.mana).toBe(MANA_START + AMPLE_MANA);
-    expect(s.ents.find((e) => e.u === 'tower')?.pow).toBeCloseTo(1.3);
+    expect(s.ents.find((e) => e.u === 'king')?.pow).toBeCloseTo(1.3);
   });
 
   it('ends the fight when the king tower falls', () => {

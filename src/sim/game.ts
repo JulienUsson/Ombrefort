@@ -1,6 +1,7 @@
 import { UNITS } from '../data/units';
 import { rand } from './rng';
-import { addEntity, emptyState, placeEnemy, placeTowers } from './state';
+import { FIRST_LAYOUT } from '../data/layouts';
+import { addEntity, emptyState, placeKeep, setLayout } from './state';
 import type { EnemyId, Side, State, TroopId } from './types';
 
 const SCENE: ReadonlyArray<readonly [TroopId | EnemyId, Side, number, number]> = [
@@ -23,8 +24,8 @@ const SCENE: ReadonlyArray<readonly [TroopId | EnemyId, Side, number, number]> =
 
 export function titleScene(seed: number): State {
   const s = emptyState(seed);
-  placeTowers(s, [UNITS.tower.hp, UNITS.tower.hp, UNITS.king.hp]);
-  placeEnemy(s);
+  setLayout(s, FIRST_LAYOUT);
+  placeKeep(s, UNITS.king.hp);
   for (const [u, side, x, y] of SCENE) {
     const e = addEntity(s, u, side, x, y);
     if (rand(s) < 0.4) e.hp = Math.round(e.max * 0.6);
@@ -33,7 +34,7 @@ export function titleScene(seed: number): State {
   s.proj.push(
     { ...shot, x: 6, y: 19.8, tx: 6.2, ty: 17.6, side: 'p', k: 'archere' },
     { ...shot, x: 13.4, y: 18.9, tx: 14.2, ty: 13.5, side: 'p', k: 'bombardier' },
-    { ...shot, x: 3.5, y: 22.6, tx: 3.6, ty: 15.5, side: 'p', k: 'tower' },
+    { ...shot, x: 9, y: 25.9, tx: 6.2, ty: 18.8, side: 'p', k: 'king' },
   );
   return s;
 }

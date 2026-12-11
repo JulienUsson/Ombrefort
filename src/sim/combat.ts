@@ -1,7 +1,7 @@
-import { AGGRO_RANGE, BRIDGES, COLS, LANES, RIVER_BOTTOM, RIVER_MID, RIVER_TOP, ROWS } from '../data/arena';
+import { AGGRO_RANGE, COLS, RIVER_BOTTOM, RIVER_MID, RIVER_TOP, ROWS } from '../data/arena';
 import { CARDS, TOWER_SPELL_MULT, levelMult } from '../data/cards';
 import { UNITS } from '../data/units';
-import { isTower } from './state';
+import { isTower, laneOf } from './state';
 import type { CardId, Entity, Side, State } from './types';
 
 export const gap = (a: Entity, b: Entity): number => Math.hypot(a.x - b.x, a.y - b.y) - UNITS[a.u].r - UNITS[b.u].r;
@@ -11,22 +11,23 @@ export const canHit = (e: Entity, o: Entity): boolean =>
 
 export const sameLane = (e: Entity, o: Entity): boolean => e.ln < 0 || o.ln < 0 || e.ln === o.ln;
 
-function allowed(e: Entity, o: Entity, g: number): boolean {
+function allowed(s: State, e: Entity, o: Entity, g: number): boolean {
   const d = UNITS[e.u];
   const building = !!UNITS[o.u].building;
   if (d.spd === 0) return g <= d.rng;
-  if (!sameLane(e, o)) return false;
+  if (!sameLane(e, o) || (o.u === 'obelisk' && e.ln >= 0 && !towerInLane(s, o, e.ln))) return false;
   return building || g <= AGGRO_RANGE;
 }
 
 export function pickTarget(s: State, e: Entity): Entity | null {
+  const focus = e.side === 'p' && UNITS[e.u].spd > 0 ? s.lanes[e.ln] : undefined;
   let best: Entity | null = null;
   let bd = Infinity;
   for (const o of s.ents) {
     if (o.side === e.side || o.hp <= 0 || !canHit(e, o)) continue;
     const g = gap(e, o);
-    if (!allowed(e, o, g)) continue;
-    const r = g;
+    if (!allowed(s, e, o, g)) continue;
+    const r = focus && UNITS[o.u].building ? AGGRO_RANGE + Math.hypot(o.x - focus.x, o.y - RIVER_TOP) * 0.01 + o.x * 1e-6 : g;
     if (r < bd) {
       bd = r;
       best = o;
@@ -35,30 +36,36 @@ export function pickTarget(s: State, e: Entity): Entity | null {
   return best;
 }
 
-export function clampLane(e: Entity, from = e.x): void {
-  const lane = LANES[e.ln as 0 | 1];
+export function clampLane(s: State, e: Entity, from = e.x): void {
+  const lane = s.lanes[e.ln];
   if (lane) e.x = Math.max(Math.min(lane.min, from), Math.min(Math.max(lane.max, from), e.x));
 }
 
-const intoLane = (e: Entity, x: number): number => {
-  const lane = LANES[e.ln as 0 | 1];
+const intoLane = (s: State, e: Entity, x: number): number => {
+  const lane = s.lanes[e.ln];
   return lane ? Math.max(lane.min, Math.min(lane.max, x)) : x;
 };
 
 const BRIDGE_LANE = 0.7;
 
-const nearestBridge = (x: number): number =>
-  Math.abs(x - BRIDGES[0]) < Math.abs(x - BRIDGES[1]) ? BRIDGES[0] : BRIDGES[1];
-
-export function waypoint(e: Entity, tx: number, ty: number): [number, number] {
+export function waypoint(s: State, e: Entity, tx: number, ty: number): [number, number] {
   if (UNITS[e.u].air) return [tx, ty];
   const top = e.y < RIVER_MID;
   const targetTop = ty < RIVER_MID;
   const inRiver = e.y > RIVER_TOP - 0.05 && e.y < RIVER_BOTTOM + 0.05;
   if (top === targetTop && !inRiver) return [tx, ty];
-  const [b0, b1] = BRIDGES;
-  const lb = BRIDGES[e.ln as 0 | 1];
-  const bx = lb ?? (Math.abs(e.x - b0) + Math.abs(tx - b0) <= Math.abs(e.x - b1) + Math.abs(tx - b1) ? b0 : b1);
+  let bx = s.lanes[e.ln]?.x;
+  if (bx === undefined) {
+    let bd = Infinity;
+    for (const l of s.lanes) {
+      const d = Math.abs(e.x - l.x) + Math.abs(tx - l.x);
+      if (d < bd) {
+        bd = d;
+        bx = l.x;
+      }
+    }
+  }
+  if (bx === undefined) return [tx, ty];
   const lane = Math.max(bx - BRIDGE_LANE, Math.min(bx + BRIDGE_LANE, e.x));
   if (inRiver || Math.abs(e.x - bx) <= BRIDGE_LANE + 0.05) return [lane, targetTop ? RIVER_TOP - 0.5 : RIVER_BOTTOM + 0.5];
   return [lane, top ? RIVER_TOP - 0.25 : RIVER_BOTTOM + 0.25];
@@ -138,6 +145,7 @@ export function think(s: State, e: Entity, dt: number, byId: Map<number, Entity>
   let t = byId.get(e.tid) ?? null;
   if (!t || t.hp <= 0 || (e.rt <= 0 && gap(e, t) > d.rng)) {
     t = pickTarget(s, e);
+    if (!t && followTowers(s, e)) t = pickTarget(s, e);
     e.rt = 0.3;
     e.tid = t ? t.id : 0;
   }
@@ -164,13 +172,31 @@ export function think(s: State, e: Entity, dt: number, byId: Map<number, Entity>
       strike(s, e.side, t, dmg, t.x, t.y, d.splash ?? 0, !!d.hitsAir);
     }
   } else if (d.spd > 0) {
-    walk(e, t.x, t.y, dt);
+    walk(s, e, t.x, t.y, dt);
   }
 }
 
-function walk(e: Entity, tx: number, ty: number, dt: number): void {
-  const [px, wy] = waypoint(e, tx, ty);
-  const wx = intoLane(e, px);
+const towerInLane = (s: State, o: Entity, ln: number): boolean => {
+  if (o.ln === ln) return true;
+  const lane = s.lanes[ln];
+  return o.ln < 0 && !!lane && o.x >= lane.min - 0.5 && o.x <= lane.max + 0.5;
+};
+
+function followTowers(s: State, e: Entity): boolean {
+  if (e.side !== 'p' || UNITS[e.u].spd === 0) return false;
+  const towers = s.ents.filter((o) => o.u === 'obelisk' && o.hp > 0);
+  if (!towers.length || towers.some((o) => towerInLane(s, o, e.ln))) return false;
+  let best = towers[0]!;
+  for (const o of towers) if (Math.abs(o.x - e.x) < Math.abs(best.x - e.x)) best = o;
+  const ln = laneOf(s, best.x);
+  if (ln === e.ln) return false;
+  e.ln = ln;
+  return true;
+}
+
+function walk(s: State, e: Entity, tx: number, ty: number, dt: number): void {
+  const [px, wy] = waypoint(s, e, tx, ty);
+  const wx = intoLane(s, e, px);
   const dx = wx - e.x;
   const dy = wy - e.y;
   const l = Math.hypot(dx, dy);
@@ -213,10 +239,10 @@ export function separate(s: State): void {
     const u = UNITS[e.u];
     if (u.building) return;
     e.x = Math.max(u.r * 0.6, Math.min(COLS - u.r * 0.6, e.x));
-    clampLane(e, x0[i]);
+    clampLane(s, e, x0[i]);
     e.y = Math.max(0.3, Math.min(ROWS - 0.3, e.y));
     if (!u.air && e.y > RIVER_TOP && e.y < RIVER_BOTTOM) {
-      const bx = nearestBridge(e.x);
+      const bx = s.lanes.reduce((b, l) => (Math.abs(l.x - e.x) < Math.abs(b - e.x) ? l.x : b), Infinity);
       if (Math.abs(e.x - bx) > 1.1) e.y = e.y < RIVER_MID ? RIVER_TOP : RIVER_BOTTOM;
       else e.x = Math.max(bx - 0.8, Math.min(bx + 0.8, e.x));
     }

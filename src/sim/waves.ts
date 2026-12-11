@@ -1,6 +1,5 @@
-import { BRIDGES } from '../data/arena';
 import { FLOORS } from '../data/run';
-import { GROUP_GAP, GROUPS, WAVE_BASE, WAVE_GROWTH, WAVE_PER_FLOOR, WAVE_SHAPES } from '../data/units';
+import { GROUP_GAP, GROUPS, LANE_BUDGET, WAVE_BASE, WAVE_GROWTH, WAVE_PER_FLOOR, WAVE_SHAPES } from '../data/units';
 import { pickOne, rand } from './rng';
 import type { GroupEnemyId, SpawnGroup, State } from './types';
 
@@ -10,10 +9,10 @@ function makeWave(s: State, budget: number, opening: GroupEnemyId[], bosses: num
   let t = 1.5;
   const gap = Math.max(GROUP_GAP.min, GROUP_GAP.base - f * GROUP_GAP.perFloor);
   const pool = (Object.keys(GROUPS) as GroupEnemyId[]).filter((u) => f >= GROUPS[u].from);
-  for (let i = 0; i < bosses; i++) q.push({ t: 3 + i * 6, u: 'colosse', n: 1, x: pickOne(s, BRIDGES) });
+  for (let i = 0; i < bosses; i++) q.push({ t: 3 + i * 6, u: 'colosse', n: 1, ln: Math.floor(rand(s) * s.lanes.length) });
   const push = (u: GroupEnemyId) => {
     const g = GROUPS[u];
-    q.push({ t, u, n: g.n, x: pickOne(s, BRIDGES) });
+    q.push({ t, u, n: g.n, ln: Math.floor(rand(s) * s.lanes.length) });
     budget -= g.cost;
     t += gap * (0.7 + rand(s) * 0.6);
   };
@@ -22,7 +21,7 @@ function makeWave(s: State, budget: number, opening: GroupEnemyId[], bosses: num
   return q.sort((a, b) => a.t - b.t);
 }
 
-const waveBase = (s: State): number => WAVE_BASE + s.floor * WAVE_PER_FLOOR;
+const waveBase = (s: State): number => (WAVE_BASE + s.floor * WAVE_PER_FLOOR) * (LANE_BUDGET[s.lanes.length] ?? 1);
 
 export function nextWave(s: State): SpawnGroup[] {
   const scripted = s.waves.shift();
@@ -49,11 +48,6 @@ export function makeWaves(s: State): SpawnGroup[][] {
 export function startAssault(s: State): void {
   s.wt = 0;
   s.phase = 'play';
-  const label =
-    s.kind === 'boss'
-        ? 'Le Gardien'
-        : s.kind === 'elite'
-          ? 'Élite'
-          : `Étage ${s.floor}`;
-  s.fx.push({ k: 'ban', x: 0, y: 0, t: 0, d: 2, txt: label });
+  const label = s.kind === 'boss' ? 'Le Gardien' : s.kind === 'elite' ? 'Élite' : `Étage ${s.floor}`;
+  s.fx.push({ k: 'ban', x: 0, y: 0, t: 0, d: 2, txt: s.layout ? `${label} · ${s.layout}` : label });
 }

@@ -22,7 +22,7 @@ export interface View {
 export function render(c: Ctx, s: State, view: View, ptr: Pointer | null, clock: number): void {
   c.setTransform(view.scale * view.dpr, 0, 0, view.scale * view.dpr, 0, 0);
   c.clearRect(0, 0, COLS, ROWS);
-  drawField(c, clock, s.ruins);
+  drawField(c, clock, s);
   const selUid = s.sel !== null ? s.hand[s.sel] : undefined;
   const selInst = selUid !== undefined ? cardOf(s, selUid) : undefined;
   const sel = selInst ? CARDS[selInst.key] : null;
@@ -164,7 +164,11 @@ function drawFx(c: Ctx, f: Fx): void {
     }
     case 'ban':
       c.globalAlpha = Math.min(1, (1 - q) * 3);
-      outlinedText(c, f.txt, COLS / 2, 9.5, 2.4, GOLD, OUTLINE);
+      {
+        const [head, sub] = f.txt.split(' · ');
+        outlinedText(c, head ?? f.txt, COLS / 2, 9.5, 2.4, GOLD, OUTLINE);
+        if (sub) outlinedText(c, sub, COLS / 2, 11.3, 1.3, '#fff', OUTLINE);
+      }
       c.globalAlpha = 1;
       break;
     case 'txt':

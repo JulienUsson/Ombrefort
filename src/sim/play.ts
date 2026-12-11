@@ -28,7 +28,7 @@ export function playCard(s: State, slot: number, x: number, y: number): boolean 
   } else {
     const p = deployPos(x, y);
     const mult = levelMult(inst.key, inst.lvl);
-    const ln = laneOf(p.x);
+    const ln = laneOf(s, p.x);
     for (const [ox, oy] of FORMATIONS[c.count]) {
       const e = addEntity(s, c.unit, 'p', p.x + ox, p.y + oy, mult);
       e.ln = ln;

@@ -17,7 +17,7 @@ export const ALTAR_FROM = 3;
 export const ROOMS: Record<RoomKind, { name: string; desc: string }> = {
   combat: { name: 'Combat', desc: "Un assaut d'ombres. Une carte en récompense." },
   elite: { name: 'Élite', desc: 'Assaut renforcé. Une relique et une carte, souvent rare.' },
-  camp: { name: 'Feu de camp', desc: 'Réparer les tours ou améliorer une carte.' },
+  camp: { name: 'Feu de camp', desc: 'Réparer le donjon ou améliorer une carte.' },
   altar: { name: 'Autel', desc: 'Retirer une carte, ou sceller un pacte.' },
   boss: { name: 'Gardien', desc: "Le Colosse garde l'étage. Relique et carte rare." },
 };

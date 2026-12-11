@@ -14,22 +14,22 @@ import {
   REWARD_CHOICES,
 } from '../data/run';
 import { UNITS } from '../data/units';
-import { createFight, normalizeSeed, pickOne, rand, shuffle, towerHp } from '../sim';
+import { LAYOUTS } from '../data/layouts';
+import { createFight, keepHp, normalizeSeed, pickOne, rand, shuffle } from '../sim';
 import type { CardId, CardInst, FightKind, RelicId, State } from '../sim';
 import type { RoomKind, Run } from './types';
 
-const FULL_TOWERS = (): Run['towers'] => [UNITS.tower.hp, UNITS.tower.hp, UNITS.king.hp];
 
 export function newRun(seed: number): Run {
   const run: Run = {
-    version: 5,
+    version: 6,
     seed: normalizeSeed(seed),
     floor: 0,
     cards: [],
     deck: [],
     nextUid: 1,
     relics: [],
-    towers: FULL_TOWERS(),
+    keep: UNITS.king.hp,
     screen: 'map',
     room: null,
     doors: [],
@@ -168,8 +168,17 @@ export function startFight(run: Run, kind: FightKind): State {
     kind,
     deck: deckCards(run),
     relics: run.relics,
-    towers: run.towers,
+    keep: run.keep,
+    layout: layoutFor(run.seed, run.floor),
   });
+}
+
+export function layoutFor(seed: number, floor: number): number {
+  const pool = LAYOUTS.map((l, i) => (l.from <= floor ? i : -1)).filter((i) => i >= 0);
+  const r = { seed: normalizeSeed(seed + floor * 104729) };
+  rand(r);
+  rand(r);
+  return pickOne(r, pool);
 }
 
 export function rollCards(run: Run, rareChance: number): CardId[] {
@@ -198,12 +207,12 @@ export function endFight(run: Run, fight: State): void {
   if (run.screen !== 'fight') return;
   run.kills += fight.kills;
   if (fight.phase === 'over') {
-    run.towers = towerHp(fight);
+    run.keep = keepHp(fight);
     run.screen = 'over';
     return;
   }
   if (fight.phase !== 'won') return;
-  run.towers = towerHp(fight);
+  run.keep = keepHp(fight);
   const kind = fight.kind;
   if (kind === 'boss' && run.floor >= FLOORS) {
     run.screen = 'victory';
@@ -241,11 +250,9 @@ export function nextFloor(run: Run): void {
   fillDeck(run);
 }
 
-export function repairTowers(run: Run): void {
+export function repairKeep(run: Run): void {
   if (run.screen !== 'camp') return;
-  const [l, r, k] = run.towers;
-  const fix = (hp: number | null, max: number) => Math.min(max, (hp ?? 0) + max * CAMP_REPAIR);
-  run.towers = [fix(l, UNITS.tower.hp), fix(r, UNITS.tower.hp), fix(k, UNITS.king.hp)];
+  run.keep = Math.min(UNITS.king.hp, run.keep + UNITS.king.hp * CAMP_REPAIR);
   nextFloor(run);
 }
 
@@ -279,13 +286,13 @@ export function purgeCard(run: Run, uid: number): void {
 
 export const pactCost = (): number => Math.round(UNITS.king.hp * PACT_COST);
 
-export const canPact = (run: Run): boolean => run.towers[2] > pactCost() && rollRelicsLeft(run) > 0;
+export const canPact = (run: Run): boolean => run.keep > pactCost() && rollRelicsLeft(run) > 0;
 
 const rollRelicsLeft = (run: Run): number => RELIC_IDS.filter((r) => !run.relics.includes(r)).length;
 
 export function sealPact(run: Run): void {
   if (run.screen !== 'altar' || !canPact(run)) return;
-  run.towers = [run.towers[0], run.towers[1], run.towers[2] - pactCost()];
+  run.keep -= pactCost();
   run.reward = { relics: rollRelics(run), cards: [] };
   run.screen = 'reward';
 }

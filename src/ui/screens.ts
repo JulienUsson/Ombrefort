@@ -75,15 +75,8 @@ const deckLine = (run: Run): string => {
 };
 
 function towers(run: Run): string {
-  const names = ['Tour gauche', 'Tour droite', 'Donjon'];
-  const max = [UNITS.tower.hp, UNITS.tower.hp, UNITS.king.hp];
-  return `<div class="towers">${run.towers
-    .map((hp, i) => {
-      const m = max[i] ?? 1;
-      const label = hp === null || hp <= 0 ? 'détruite' : `${Math.round(hp)} / ${m}`;
-      return `<div><span>${names[i]}</span><span class="hp"><i style="width:${Math.max(0, ((hp ?? 0) / m) * 100)}%"></i></span><span>${label}</span></div>`;
-    })
-    .join('')}</div>`;
+  const m = UNITS.king.hp;
+  return `<div class="towers"><div><span>Donjon</span><span class="hp"><i style="width:${Math.max(0, (run.keep / m) * 100)}%"></i></span><span>${Math.round(run.keep)} / ${m}</span></div></div>`;
 }
 
 const relicChips = (run: Run): string =>
@@ -100,7 +93,7 @@ function title(app: App, install: Install): string {
       ? '<p class="note">Pour l\'installer : bouton Partager, puis « Sur l\'écran d\'accueil ».</p>'
       : '';
   const best = app.best ? `<p class="note">Record : étage ${app.best} sur ${FLOORS}.</p>` : '';
-  return `<h2 id="ovt">Ombrefort</h2><p>Descendez les ${FLOORS} étages du donjon. Vous partez avec 4 cartes, votre deck grandit à chaque étage, et vos tours gardent leurs blessures jusqu'au bout.</p><div class="acts">${resume}${inst}</div>${best}`;
+  return `<h2 id="ovt">Ombrefort</h2><p>Descendez les ${FLOORS} étages du donjon. Vous partez avec 4 cartes, votre deck grandit à chaque étage, et votre donjon garde ses blessures jusqu'au bout. À chaque étage, abattez toutes les tours d'ombre.</p><div class="acts">${resume}${inst}</div>${best}`;
 }
 
 function map(run: Run): string {
@@ -134,7 +127,7 @@ function reward(run: Run, icons: Icons): string {
 
 function camp(run: Run): string {
   const up = upgradable(run).length > 0;
-  return `<h3 id="ovt">Feu de camp</h3><p>Un moment de répit avant de descendre.</p>${towers(run)}<div class="opts"><button class="opt" data-act="repair"><b>Réparer les tours</b><span>Chaque tour regagne la moitié de ses PV. Une tour détruite se relève.</span></button><button class="opt" data-act="forge"${up ? '' : ' disabled'}><b>Améliorer une carte</b><span>${up ? 'Une carte gagne un niveau : +20 % de PV et de dégâts, +25 % pour un sort.' : 'Toutes vos cartes sont au niveau maximum.'}</span></button></div>`;
+  return `<h3 id="ovt">Feu de camp</h3><p>Un moment de répit avant de descendre.</p>${towers(run)}<div class="opts"><button class="opt" data-act="repair"><b>Réparer le donjon</b><span>Il regagne la moitié de ses PV.</span></button><button class="opt" data-act="forge"${up ? '' : ' disabled'}><b>Améliorer une carte</b><span>${up ? 'Une carte gagne un niveau : +20 % de PV et de dégâts, +25 % pour un sort.' : 'Toutes vos cartes sont au niveau maximum.'}</span></button></div>`;
 }
 
 const forge = (run: Run, icons: Icons): string =>

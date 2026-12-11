@@ -1,4 +1,4 @@
-import type { CardId, CardInst, RelicId, TowerHp } from '../sim/types';
+import type { CardId, CardInst, RelicId } from '../sim/types';
 
 export type RoomKind = 'combat' | 'elite' | 'camp' | 'altar' | 'boss';
 
@@ -10,14 +10,14 @@ export interface Reward {
 }
 
 export interface Run {
-  version: 5;
+  version: 6;
   seed: number;
   floor: number;
   cards: CardInst[];
   deck: number[];
   nextUid: number;
   relics: RelicId[];
-  towers: TowerHp;
+  keep: number;
   screen: Screen;
   room: RoomKind | null;
   doors: RoomKind[];

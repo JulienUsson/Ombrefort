@@ -41,7 +41,7 @@ export const CARDS: Record<CardId, Card> = {
     radius: 3,
     amount: 350,
     delay: 0,
-    desc: 'Soigne troupes et tours alliées.',
+    desc: 'Soigne vos troupes et le donjon.',
   },
   eclair: {
     name: 'Éclair',
@@ -74,7 +74,7 @@ export const RELICS: Record<RelicId, { name: string; desc: string }> = {
   regen: { name: 'Source vive', desc: 'Le mana se recharge 20 % plus vite.' },
   dmg: { name: 'Forge', desc: 'Vos troupes frappent 25 % plus fort.' },
   hp: { name: 'Cottes de mailles', desc: 'Vos troupes ont 25 % de PV en plus.' },
-  tdmg: { name: 'Meurtrières', desc: 'Les tours frappent 30 % plus fort.' },
+  tdmg: { name: 'Meurtrières', desc: 'Le donjon frappe 30 % plus fort.' },
   sdmg: { name: 'Grimoire', desc: 'Les sorts sont 40 % plus puissants.' },
   ample: { name: 'Réserve', desc: 'Chaque combat commence avec 2 mana de plus.' },
 };
