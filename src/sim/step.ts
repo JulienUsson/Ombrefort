@@ -1,8 +1,9 @@
 import { AI, MANA_MAX, MANA_SECONDS, PROJECTILE_SPEED, RIVER_TOP, SPAWN_ZONE, TIDE_FLOOR, TIDE_MULT, WAVE_LULL } from '../data/arena';
+import { RELIC_FX } from '../data/cards';
 import { FALLEN_LANE_SHARE, UNITS } from '../data/units';
-import { castSpell, separate, strike, think } from './combat';
+import { castSpell, raiseOne, separate, strike, think } from './combat';
 import { rand } from './rng';
-import { addEntity, isTower } from './state';
+import { addEntity, hasRelic, isTower } from './state';
 import type { Entity, SpawnGroup, State } from './types';
 import { nextWave, startAssault } from './waves';
 
@@ -72,6 +73,36 @@ function spawn(s: State, g: SpawnGroup): void {
   }
 }
 
+function zap(s: State, dt: number): void {
+  s.zap = (s.zap ?? RELIC_FX.static.every) - dt;
+  if (s.zap > 0) return;
+  s.zap = RELIC_FX.static.every;
+  let t: Entity | null = null;
+  for (const o of s.ents) if (o.side === 'e' && o.hp > 0 && !isTower(o.u) && (!t || o.hp > t.hp)) t = o;
+  if (!t) return;
+  t.hp -= RELIC_FX.static.dmg * s.mods.sdmg;
+  t.fl = 0.2;
+  s.fx.push({ k: 'bolt', x: t.x, y: t.y, t: 0, d: 0.35 });
+}
+
+function fallen(s: State, e: Entity): void {
+  if (hasRelic(s, 'martyr')) {
+    const { heal, r } = RELIC_FX.martyr;
+    for (const o of s.ents) {
+      if (o.side !== 'p' || o.hp <= 0 || UNITS[o.u].building) continue;
+      if (Math.hypot(o.x - e.x, o.y - e.y) <= r + UNITS[o.u].r) o.hp = Math.min(o.max, o.hp + heal);
+    }
+    s.fx.push({ k: 'heal', x: e.x, y: e.y, r, t: 0, d: 0.5, c: '255,230,140' });
+  }
+  if (hasRelic(s, 'ossuary') && e.u !== 'squelette') raiseOne(s, 'squelette', 'p', e.x, e.y, 1, e.ln);
+}
+
+function plunder(s: State): void {
+  s.mana = Math.min(MANA_MAX, s.mana + RELIC_FX.plunder.mana);
+  const king = s.ents.find((o) => o.u === 'king' && o.hp > 0);
+  if (king) king.hp = Math.min(king.max, king.hp + RELIC_FX.plunder.heal);
+}
+
 function punish(s: State, dt: number): void {
   s.punish = Math.max(0, (s.punish ?? 0) - dt);
   const next = s.q[0];
@@ -94,6 +125,7 @@ export function step(s: State, dt: number): void {
   if (s.phase === 'play') {
     s.wt += dt;
     punish(s, dt);
+    if (hasRelic(s, 'static')) zap(s, dt);
     while (s.q.length && (s.q[0]?.t ?? Infinity) <= s.wt) {
       const g = s.q.shift();
       if (!g) break;
@@ -134,7 +166,12 @@ export function step(s: State, dt: number): void {
   for (const e of s.ents) {
     if (e.hp > 0) continue;
     e.dead = true;
-    if (e.side === 'e' && !isTower(e.u)) s.kills++;
+    if (e.side === 'e' && !isTower(e.u)) {
+      s.kills++;
+      if (hasRelic(s, 'harvest')) s.mana = Math.min(MANA_MAX, s.mana + RELIC_FX.harvest);
+    }
+    if (e.side === 'p' && !UNITS[e.u].building) fallen(s, e);
+    if (e.u === 'obelisk' && hasRelic(s, 'plunder')) plunder(s);
     s.fx.push({ k: 'puff', x: e.x, y: e.y, r: UNITS[e.u].r, t: 0, d: 0.5, c: e.side === 'e' ? '60,40,80' : '230,230,230' });
     if (isTower(e.u)) s.ruins.push({ x: e.x, y: e.y, r: UNITS[e.u].r });
     if (e.u === 'king') s.phase = 'over';

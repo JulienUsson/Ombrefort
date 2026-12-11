@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { AI, AMPLE_MANA, DEPLOY_MIN_Y, MANA_MAX, MANA_START, RIVER_BOTTOM, RIVER_TOP, SPAWN_ZONE, WAVE_LULL } from '../src/data/arena';
 import { LAYOUTS } from '../src/data/layouts';
-import { CARDS, STARTER_DECK, TOWER_SPELL_MULT } from '../src/data/cards';
+import { CARDS, RELIC_FX, STARTER_DECK, TOWER_SPELL_MULT } from '../src/data/cards';
 import { ARMOR_MIN, GROUPS, OVERTIME, UNITS } from '../src/data/units';
-import { TICK, addEntity, advance, isTower, nextWave, playCard, step } from '../src/sim';
+import { type CardId, type RelicId, type State, TICK, addEntity, advance, cardCost, isTower, manaRate, nextWave, playCard, step } from '../src/sim';
 import { pickTarget } from '../src/sim/combat';
 import { deckOf, fight, inHand, runUntilDone, startPlay } from './helpers';
 
@@ -569,6 +569,116 @@ describe('fight', () => {
       }
     }
     for (const [u, g] of Object.entries(GROUPS)) expect(seen.get(u)).toBe(g.from);
+  });
+
+  describe('relics', () => {
+    const play = (relics: RelicId[], key: CardId, x = lane(0).x, y = 24, lvl = 1) => {
+      const s = startPlay(fight({ relics }));
+      s.mana = MANA_MAX;
+      inHand(s, key, lvl);
+      playCard(s, 0, x, y);
+      return s;
+    };
+    const troops = (s: State, u: string) => s.ents.filter((e) => e.u === u);
+
+    it('adds a unit to swarms with the pack banner', () => {
+      expect(troops(play([], 'ecuy'), 'ecuyer')).toHaveLength(4);
+      expect(troops(play(['banner'], 'ecuy'), 'ecuyer')).toHaveLength(5);
+      expect(troops(play(['banner'], 'arch'), 'archere')).toHaveLength(2);
+    });
+
+    it('makes big troops tougher with the living rampart, not small ones', () => {
+      expect(troops(play(['bulwark'], 'chev'), 'chevalier')[0]?.max).toBe(Math.round(UNITS.chevalier.hp * RELIC_FX.bulwark.hp));
+      expect(troops(play(['bulwark'], 'lance'), 'lancier')[0]?.max).toBe(UNITS.lancier.hp);
+    });
+
+    it('cuts the cost of flyers and spells, and makes the first spell free', () => {
+      const s = startPlay(fight({ relics: ['wings', 'focus', 'echo'] }));
+      expect(cardCost(s, 'faucon')).toBe(CARDS.faucon.cost - 1);
+      expect(cardCost(s, 'lance')).toBe(CARDS.lance.cost);
+      expect(cardCost(s, 'meteor')).toBe(0);
+      s.mana = 5;
+      inHand(s, 'gel');
+      playCard(s, 0, 9, 8);
+      expect(s.mana).toBeCloseTo(5);
+      expect(cardCost(s, 'meteor')).toBe(CARDS.meteor.cost - 1);
+    });
+
+    it('raises a skeleton where a troop falls, and heals the troops around with the martyr', () => {
+      const s = startPlay(fight({ relics: ['ossuary', 'martyr'] }));
+      const dead = addEntity(s, 'lancier', 'p', 9, 24);
+      const near = addEntity(s, 'chevalier', 'p', 10, 24);
+      near.hp = 100;
+      dead.hp = 0;
+      step(s, TICK);
+      expect(troops(s, 'squelette')).toHaveLength(1);
+      expect(near.hp).toBeGreaterThanOrEqual(100 + RELIC_FX.martyr.heal);
+    });
+
+    it('strengthens skeletons and adds one to each raise with the phylactery', () => {
+      const s = play(['phylactery'], 'necro', lane(1).x, 25);
+      advance(s, 3.1);
+      const sk = troops(s, 'squelette');
+      expect(sk).toHaveLength(3);
+      expect(sk[0]?.max).toBe(Math.round(UNITS.squelette.hp * RELIC_FX.phylactery));
+    });
+
+    it('gives mana back on kills, and mana and keep health on a fallen tower', () => {
+      const s = startPlay(fight({ relics: ['harvest', 'plunder'] }));
+      const king = s.ents.find((e) => e.u === 'king')!;
+      king.hp = 1000;
+      s.mana = 0;
+      addEntity(s, 'rodeur', 'e', 9, 6).hp = 0;
+      s.ents.find((e) => e.u === 'obelisk')!.hp = 0;
+      step(s, TICK);
+      expect(s.mana).toBeCloseTo(RELIC_FX.harvest + RELIC_FX.plunder.mana + TICK * manaRate(s), 3);
+      expect(king.hp).toBe(1000 + RELIC_FX.plunder.heal);
+    });
+
+    it('enrages troops under any spell with the surge', () => {
+      const s = startPlay(fight({ relics: ['surge'] }));
+      const k = addEntity(s, 'chevalier', 'p', 9, 22);
+      inHand(s, 'fleches');
+      s.mana = MANA_MAX;
+      playCard(s, 0, 9, 22);
+      expect(k.rg).toBe(RELIC_FX.surge);
+    });
+
+    it('strikes the toughest shadow every few seconds with the static coil', () => {
+      const s = startPlay(fight({ relics: ['static'] }));
+      const small = addEntity(s, 'rodeur', 'e', 9, 4);
+      const big = addEntity(s, 'brute', 'e', 9, 6);
+      small.frz = big.frz = 99;
+      for (let i = 0; i < (RELIC_FX.static.every + 0.1) / TICK; i++) {
+        s.wt = 0;
+        s.q = [];
+        step(s, TICK);
+      }
+      expect(big.max - big.hp).toBeCloseTo(RELIC_FX.static.dmg, 0);
+      expect(small.hp).toBe(small.max);
+    });
+
+    it('hits around the target with the war axe, harder on towers with the siege ram', () => {
+      const s = startPlay(fight({ relics: ['cleave', 'siege', 'vampire'] }));
+      const tower = s.ents.find((e) => e.u === 'obelisk')!;
+      const knight = addEntity(s, 'chevalier', 'p', tower.x, tower.y + 2);
+      const side = addEntity(s, 'rodeur', 'e', tower.x + 1, tower.y + 1.2);
+      side.frz = 99;
+      knight.lk = tower.id;
+      knight.tid = tower.id;
+      knight.cd = 0;
+      knight.hp = 500;
+      step(s, TICK);
+      expect(tower.max - tower.hp).toBeCloseTo(UNITS.chevalier.dmg * RELIC_FX.siege, 0);
+      expect(side.hp).toBeLessThan(side.max);
+      expect(knight.hp).toBeCloseTo(500 + UNITS.chevalier.dmg * RELIC_FX.vampire, 0);
+    });
+
+    it('makes flyers tougher and stronger with a clear sky', () => {
+      const bird = troops(play(['sky'], 'faucon'), 'faucon')[0]!;
+      expect(bird.max).toBe(Math.round(UNITS.faucon.hp * RELIC_FX.sky));
+      expect(bird.pow).toBeCloseTo(RELIC_FX.sky);
+    });
   });
 
   it('starts with the keep health carried by the run', () => {

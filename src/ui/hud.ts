@@ -3,7 +3,7 @@ import { TIDE_FLOOR } from '../data/arena';
 import { CARDS, RELICS } from '../data/cards';
 import { FLOORS } from '../data/run';
 import { currentFloor, deckCapacity, deckCards, reserveCards } from '../run/run';
-import { type CardId, type State, cardOf } from '../sim';
+import { type CardId, type State, cardCost, cardOf } from '../sim';
 import { el, escapeHtml, setText } from './dom';
 import type { Install } from './pwa';
 import { overlayKey, renderOverlay, stars } from './screens';
@@ -51,7 +51,7 @@ export class Hud {
     this.manaFill.style.width = `${s.mana * 10}%`;
     setText(this.manaNum, String(Math.floor(s.mana)));
     this.tide.hidden = s.floor < TIDE_FLOOR;
-    const sig = `${s.hand.join()}|${s.sel}|${s.cyc[0]}|${s.deck.length}`;
+    const sig = `${s.hand.join()}|${s.sel}|${s.cyc[0]}|${s.deck.length}|${s.casts ?? 0}`;
     if (sig !== this.handSig) {
       this.handSig = sig;
       const slots: string[] = [];
@@ -63,9 +63,10 @@ export class Hud {
           continue;
         }
         const c = CARDS[inst.key];
-        const label = escapeHtml(`${c.name}, ${c.cost} mana${inst.lvl > 1 ? `, niveau ${inst.lvl}` : ''}`);
+        const cost = cardCost(s, inst.key);
+        const label = escapeHtml(`${c.name}, ${cost} mana${inst.lvl > 1 ? `, niveau ${inst.lvl}` : ''}`);
         slots.push(
-          `<button class="card${s.sel === i ? ' sel' : ''}" data-i="${i}" aria-label="${label}"><span class="cost">${c.cost}</span><span class="stars">${stars(inst.lvl)}</span><img src="${this.icons[inst.key]}" alt=""><b>${escapeHtml(c.name)}</b></button>`,
+          `<button class="card${s.sel === i ? ' sel' : ''}" data-i="${i}" aria-label="${label}"><span class="cost${cost < c.cost ? ' cut' : ''}">${cost}</span><span class="stars">${stars(inst.lvl)}</span><img src="${this.icons[inst.key]}" alt=""><b>${escapeHtml(c.name)}</b></button>`,
         );
       }
       this.cards.innerHTML = slots.join('');
@@ -77,9 +78,9 @@ export class Hud {
       const uid = s.hand[Number(b.dataset.i)];
       const inst = uid === undefined ? undefined : cardOf(s, uid);
       if (!inst) return;
-      const cost = CARDS[inst.key].cost;
+      const cost = cardCost(s, inst.key);
       b.classList.toggle('off', s.mana < cost);
-      b.style.setProperty('--p', Math.min(1, s.mana / cost).toFixed(3));
+      b.style.setProperty('--p', cost ? Math.min(1, s.mana / cost).toFixed(3) : '1');
     });
   }
 

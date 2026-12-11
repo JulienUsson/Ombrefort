@@ -55,7 +55,7 @@ export class App {
   scene: State = titleScene(Date.now());
   pointer: Pointer | null = null;
   deckOpen = false;
-  bestiary: 'troops' | 'shadows' | null = null;
+  bestiary: 'troops' | 'shadows' | 'relics' | null = null;
   version = 0;
   saved: Save | null = loadSave();
   pick: number | null = null;
@@ -131,7 +131,7 @@ export class App {
         return;
       case 'bestiary':
         this.pauseFight();
-        this.bestiary = arg === 'shadows' ? 'shadows' : 'troops';
+        this.bestiary = arg === 'shadows' || arg === 'relics' ? arg : 'troops';
         this.touch();
         return;
       case 'close':

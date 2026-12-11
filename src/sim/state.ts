@@ -1,9 +1,10 @@
 import { AMPLE_MANA, ASSAULT_DELAY, COLS, ENEMY_ROW_Y, KING_POS, LANE_EDGE, MANA_START } from '../data/arena';
+import { CARDS } from '../data/cards';
 import { FIRST_LAYOUT, LAYOUTS, SHARED_TOWER } from '../data/layouts';
 import { MAX_HAND } from '../data/run';
 import { ELITE_HP_MULT, ENEMY_DMG_PER_FLOOR, ENEMY_HP_PER_FLOOR, STRUCTURE_HP_PER_FLOOR, TOWER_COUNT_HP, UNITS } from '../data/units';
 import { normalizeSeed, shuffle } from './rng';
-import type { CardInst, Entity, FightSetup, Lane, Mods, RelicId, Side, State, TowerId, UnitId } from './types';
+import type { CardId, CardInst, Entity, FightSetup, Lane, Mods, RelicId, Side, State, TowerId, UnitId } from './types';
 import { makeWaves } from './waves';
 
 export const isTower = (u: UnitId): u is TowerId => u === 'king' || u === 'obelisk';
@@ -35,6 +36,17 @@ export function laneOf(s: State, x: number): number {
 function towerLane(s: State, x: number): number {
   const d = s.lanes.map((l) => Math.abs(l.x - x)).sort((p, q) => p - q);
   return d.length > 1 && d[1]! - d[0]! < SHARED_TOWER ? -1 : laneOf(s, x);
+}
+
+export const hasRelic = (s: State, r: RelicId): boolean => !!s.relics?.includes(r);
+
+export function cardCost(s: State, key: CardId): number {
+  const c = CARDS[key];
+  if (c.kind === 'spell') {
+    if (hasRelic(s, 'echo') && !s.casts) return 0;
+    return Math.max(1, c.cost - (hasRelic(s, 'focus') ? 1 : 0));
+  }
+  return Math.max(1, c.cost - (hasRelic(s, 'wings') && UNITS[c.unit].air ? 1 : 0));
 }
 
 export function relicMods(relics: readonly RelicId[]): Mods {
@@ -127,6 +139,7 @@ export function createFight(setup: FightSetup): State {
   s.floor = setup.floor;
   s.kind = setup.kind;
   s.mods = relicMods(setup.relics);
+  s.relics = [...setup.relics];
   s.mana = MANA_START + (setup.relics.includes('ample') ? AMPLE_MANA : 0);
   s.deck = setup.deck.map((c) => ({ ...c }));
   const order = shuffle(s, s.deck.map((c) => c.uid));

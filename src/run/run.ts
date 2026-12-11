@@ -25,7 +25,7 @@ import type { RoomKind, Run } from './types';
 
 export function newRun(seed: number): Run {
   const run: Run = {
-    version: 9,
+    version: 10,
     seed: normalizeSeed(seed),
     floor: 0,
     cards: [],

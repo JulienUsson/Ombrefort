@@ -53,7 +53,31 @@ export type CardId =
   | 'sape'
   | 'fleches'
   | 'rage';
-export type RelicId = 'regen' | 'dmg' | 'hp' | 'tdmg' | 'sdmg' | 'ample';
+export type RelicId =
+  | 'regen'
+  | 'dmg'
+  | 'hp'
+  | 'tdmg'
+  | 'sdmg'
+  | 'ample'
+  | 'banner'
+  | 'martyr'
+  | 'ossuary'
+  | 'phylactery'
+  | 'harvest'
+  | 'echo'
+  | 'focus'
+  | 'surge'
+  | 'static'
+  | 'bulwark'
+  | 'cleave'
+  | 'wings'
+  | 'sky'
+  | 'siege'
+  | 'plunder'
+  | 'bastion'
+  | 'vampire';
+export type RelicTag = 'Essaim' | 'Nécro' | 'Sorts' | 'Colosses' | 'Volants' | 'Siège' | 'Donjon' | 'Général';
 export type Rarity = 'common' | 'rare';
 export type FightKind = 'combat' | 'elite' | 'boss';
 export type Phase = 'title' | 'between' | 'play' | 'won' | 'over';
@@ -210,6 +234,9 @@ export interface State {
   lanes: Lane[];
   layout: string;
   punish?: number;
+  relics?: RelicId[];
+  casts?: number;
+  zap?: number;
   deck: CardInst[];
   hand: number[];
   cyc: number[];

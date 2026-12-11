@@ -2,6 +2,8 @@ export * from './types';
 export {
   addEntity,
   cardOf,
+  cardCost,
+  hasRelic,
   createFight,
   emptyState,
   enemiesAlive,
