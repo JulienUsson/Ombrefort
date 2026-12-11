@@ -1,5 +1,5 @@
 import type { App } from '../app';
-import { CARDS, RELICS, levelMult } from '../data/cards';
+import { CARDS, RELICS, RELIC_IDS, levelMult } from '../data/cards';
 import { DECK_GROWTH_EVERY, DRAFT_ROUNDS, FLOORS, FORGE_COPIES, MAX_DECK, MIN_DECK, ROOMS } from '../data/run';
 import { GROUPS, SHADOWS, UNITS } from '../data/units';
 import { unitIcon } from '../render/icons';
@@ -19,7 +19,7 @@ import {
   upgradable,
 } from '../run/run';
 import type { Run } from '../run/types';
-import type { CardId, CardInst, EnemyId, UnitDef, UnitId } from '../sim';
+import type { CardId, CardInst, EnemyId, RelicTag, UnitDef, UnitId } from '../sim';
 import { escapeHtml as h } from './dom';
 import type { Install } from './pwa';
 
@@ -91,7 +91,9 @@ function towers(run: Run): string {
 }
 
 const relicChips = (run: Run): string =>
-  run.relics.length ? `<div class="relics">${run.relics.map((r) => `<span>${h(RELICS[r].name)}</span>`).join('')}</div>` : '';
+  run.relics.length
+    ? `<h4>Reliques</h4><ul class="rlist">${run.relics.map((r) => `<li><b>${h(RELICS[r].name)}</b><em>${RELICS[r].tag}</em><span>${h(RELICS[r].desc)}</span></li>`).join('')}</ul>`
+    : '';
 
 function title(app: App, install: Install): string {
   const save = app.saved;
@@ -172,8 +174,21 @@ function shadowEntry(u: EnemyId | 'obelisk'): string {
   return d.summon && d.summon.u !== u && d.summon.u in SHADOWS ? entry + shadowEntry(d.summon.u as EnemyId) : entry;
 }
 
-function bestiary(icons: Icons, tab: 'troops' | 'shadows'): string {
-  const tabs = `<div class="tabs"><button data-act="bestiary" data-arg="troops"${tab === 'troops' ? ' aria-current="true"' : ''}>Vos troupes</button><button data-act="bestiary" data-arg="shadows"${tab === 'shadows' ? ' aria-current="true"' : ''}>Ombres</button></div>`;
+const TAG_ORDER: RelicTag[] = ['Essaim', 'Nécro', 'Sorts', 'Colosses', 'Volants', 'Siège', 'Donjon', 'Général'];
+
+const relicBook = (): string =>
+  TAG_ORDER.map(
+    (tag) =>
+      `<h4>${tag}</h4><ul class="rlist">${RELIC_IDS.filter((r) => RELICS[r].tag === tag)
+        .map((r) => `<li><b>${h(RELICS[r].name)}</b><span>${h(RELICS[r].desc)}</span></li>`)
+        .join('')}</ul>`,
+  ).join('');
+
+function bestiary(icons: Icons, tab: 'troops' | 'shadows' | 'relics'): string {
+  const tabs = `<div class="tabs"><button data-act="bestiary" data-arg="troops"${tab === 'troops' ? ' aria-current="true"' : ''}>Vos troupes</button><button data-act="bestiary" data-arg="shadows"${tab === 'shadows' ? ' aria-current="true"' : ''}>Ombres</button><button data-act="bestiary" data-arg="relics"${tab === 'relics' ? ' aria-current="true"' : ''}>Reliques</button></div>`;
+  if (tab === 'relics') {
+    return `<h3 id="ovt">Bestiaire</h3>${tabs}${relicBook()}<p class="note">Les reliques se gagnent sur les élites et le Gardien. Celles d'un même archétype se renforcent entre elles.</p><div class="acts"><button class="btn" data-act="close">Fermer</button></div>`;
+  }
   const list = tab === 'troops' ? CARD_ORDER.map((k) => troopEntry(icons, k)).join('') : SHADOW_ORDER.map(shadowEntry).join('');
   const note =
     tab === 'troops'
@@ -203,7 +218,7 @@ function reward(run: Run, icons: Icons): string {
   if (!r) return '';
   if (r.relics.length) {
     const opts = r.relics
-      .map((id) => `<button class="opt" data-act="relic" data-arg="${id}"><b>${h(RELICS[id].name)}</b><span>${h(RELICS[id].desc)}</span></button>`)
+      .map((id) => `<button class="opt" data-act="relic" data-arg="${id}"><b>${h(RELICS[id].name)} <em class="rtag">${RELICS[id].tag}</em></b><span>${h(RELICS[id].desc)}</span></button>`)
       .join('');
     return `<h3 id="ovt">Butin</h3><p>Choisissez une relique. Elle vous suit jusqu'à la fin de la descente.</p><div class="opts">${opts}</div><div class="acts"><button class="link" data-act="relic" data-arg="">Passer</button></div>`;
   }

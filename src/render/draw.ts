@@ -1,7 +1,7 @@
 import { COLS, DEPLOY_MIN_Y, FORMATIONS, ROWS } from '../data/arena';
 import { CARDS } from '../data/cards';
 import { UNITS } from '../data/units';
-import { canAct, cardOf, deployPos, isTower } from '../sim';
+import { canAct, cardCost, cardOf, deployPos, hasRelic, isTower } from '../sim';
 import type { Entity, Fx, Projectile, State } from '../sim';
 import { drawField } from './field';
 import { GOLD, OUTLINE, SHADOW_EYE } from './palette';
@@ -80,7 +80,7 @@ export function render(c: Ctx, s: State, view: View, ptr: Pointer | null, clock:
     outlinedText(c, `L'assaut commence dans ${Math.ceil(s.bt)} s`, COLS / 2, 11.6, 1, '#fff', OUTLINE);
   }
   if (sel && ptr?.inside && canAct(s)) {
-    const ok = s.mana >= sel.cost;
+    const ok = !!selInst && s.mana >= cardCost(s, selInst.key);
     if (sel.kind === 'spell') {
       c.beginPath();
       c.arc(ptr.x, ptr.y, sel.radius, 0, Math.PI * 2);
@@ -102,7 +102,8 @@ export function render(c: Ctx, s: State, view: View, ptr: Pointer | null, clock:
         c.stroke();
       }
       c.globalAlpha = ok ? 0.6 : 0.3;
-      for (const [ox, oy] of FORMATIONS[sel.count]) drawUnit(c, sel.unit, p.x + ox, p.y + oy, clock, null);
+      const n = sel.count >= 3 && hasRelic(s, 'banner') ? ((sel.count + 1) as 4 | 5) : sel.count;
+      for (const [ox, oy] of FORMATIONS[n]) drawUnit(c, sel.unit, p.x + ox, p.y + oy, clock, null);
       c.globalAlpha = 1;
     }
   }

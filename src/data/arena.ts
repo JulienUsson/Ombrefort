@@ -21,7 +21,7 @@ export const WON_PAUSE = 1.6;
 export const AGGRO_RANGE = 5;
 export const PROJECTILE_SPEED = 14;
 
-export const FORMATIONS: Record<1 | 2 | 3 | 4, ReadonlyArray<readonly [number, number]>> = {
+export const FORMATIONS: Record<1 | 2 | 3 | 4 | 5, ReadonlyArray<readonly [number, number]>> = {
   1: [[0, 0]],
   2: [
     [-0.5, 0],
@@ -37,5 +37,12 @@ export const FORMATIONS: Record<1 | 2 | 3 | 4, ReadonlyArray<readonly [number, n
     [0.45, -0.45],
     [-0.45, 0.45],
     [0.45, 0.45],
+  ],
+  5: [
+    [-0.6, -0.45],
+    [0.6, -0.45],
+    [0, 0],
+    [-0.6, 0.45],
+    [0.6, 0.45],
   ],
 };

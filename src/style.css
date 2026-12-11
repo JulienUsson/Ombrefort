@@ -84,7 +84,7 @@ button.tile[data-picked]{outline:4px solid var(--mana);outline-offset:2px;transf
 .tile .st i{font-style:normal;font-weight:700;opacity:.65;margin-right:2px}
 .tile .up{font:15px "Lilita One",sans-serif;color:#2f7d3a}
 .tabs{display:flex;gap:6px;justify-content:center;margin:4px 0 12px}
-.tabs button{flex:1;max-width:180px;border:0;border-radius:99px;padding:8px 12px;background:#2b5a3b;color:var(--ink);font:16px "Lilita One",sans-serif;cursor:pointer}
+.tabs button{flex:1;max-width:160px;border:0;border-radius:99px;padding:8px 12px;background:#2b5a3b;color:var(--ink);font:16px "Lilita One",sans-serif;cursor:pointer}
 .tabs button[aria-current]{background:var(--gold);color:#3b2a10}
 .beasts{display:grid;gap:10px;text-align:left}
 .beast{display:grid;grid-template-columns:64px 1fr;gap:10px;align-items:start;background:var(--card);color:var(--cink);border:3px solid transparent;border-radius:14px;padding:8px 10px;box-shadow:0 4px 0 #8fa58f}
@@ -103,6 +103,12 @@ button.tile[data-picked]{outline:4px solid var(--mana);outline-offset:2px;transf
 .towers div{display:grid;gap:4px}
 .hp{height:8px;border-radius:4px;background:var(--edge);overflow:hidden}
 .hp i{display:block;height:100%;background:var(--gold)}
+.rlist{list-style:none;margin:0 0 6px;padding:0;display:grid;gap:6px;text-align:left}
+.rlist li{background:#1e4a30;border-radius:10px;padding:6px 10px;display:grid;grid-template-columns:auto 1fr;gap:2px 8px;font-size:13px}
+.rlist b{font:16px "Lilita One",sans-serif}
+.rlist em,.rtag{font:700 11px/1.6 Nunito,sans-serif;font-style:normal;background:#3b2a52;color:#efe6ff;border-radius:99px;padding:0 8px;justify-self:start;align-self:center}
+.rlist span{grid-column:1/-1;opacity:.85}
+.cost.cut{background:#2f9a4a}
 .relics{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:0 0 14px}
 .relics span{background:#2b5a3b;border-radius:99px;padding:3px 10px;font-size:13px}
 @media(min-width:1000px){#side{display:block}}

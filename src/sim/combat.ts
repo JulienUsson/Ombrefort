@@ -1,8 +1,8 @@
 import { AGGRO_RANGE, COLS, RIVER_BOTTOM, RIVER_MID, RIVER_TOP, ROWS } from '../data/arena';
-import { CARDS, RAGE_MULT, TOWER_SPELL_MULT, levelMult } from '../data/cards';
+import { CARDS, RAGE_MULT, RELIC_FX, TOWER_SPELL_MULT, levelMult } from '../data/cards';
 import { ARMOR_MIN, UNITS } from '../data/units';
-import { addEntity, isTower, laneOf } from './state';
-import type { CardId, Entity, Side, State, UnitDef } from './types';
+import { addEntity, hasRelic, isTower, laneOf } from './state';
+import type { CardId, Entity, Side, State, UnitDef, UnitId } from './types';
 
 export const gap = (a: Entity, b: Entity): number => Math.hypot(a.x - b.x, a.y - b.y) - UNITS[a.u].r - UNITS[b.u].r;
 
@@ -88,17 +88,19 @@ export function strike(
   splash: number,
   hitsAir: boolean,
 ): void {
+  const siege = side === 'p' && hasRelic(s, 'siege') ? RELIC_FX.siege : 1;
+  const hurt = (o: Entity) => armored(o, UNITS[o.u].building ? dmg * siege : dmg);
   if (splash > 0) {
     for (const o of s.ents) {
       if (o.side === side || o.hp <= 0 || (UNITS[o.u].air && !hitsAir)) continue;
       if (Math.hypot(o.x - x, o.y - y) <= splash + UNITS[o.u].r) {
-        o.hp -= armored(o, dmg);
+        o.hp -= hurt(o);
         o.fl = 0.12;
       }
     }
     s.fx.push({ k: 'boom', x, y, r: splash, t: 0, d: 0.35, c: side === 'p' ? '255,140,40' : '182,255,74' });
   } else if (target) {
-    target.hp -= armored(target, dmg);
+    target.hp -= hurt(target);
     target.fl = 0.12;
   }
 }
@@ -109,6 +111,9 @@ export function castSpell(s: State, key: CardId, lvl: number, x: number, y: numb
   const amount = c.amount * levelMult(key, lvl) * s.mods.sdmg;
   const inside = (o: Entity) => o.hp > 0 && Math.hypot(o.x - x, o.y - y) <= c.radius + UNITS[o.u].r * 0.5;
   const hurt = (o: Entity) => amount * (isTower(o.u) ? TOWER_SPELL_MULT : 1);
+  if (hasRelic(s, 'surge') && c.effect !== 'rage') {
+    for (const o of s.ents) if (o.side === 'p' && !UNITS[o.u].building && inside(o)) o.rg = Math.max(o.rg ?? 0, RELIC_FX.surge);
+  }
   if (c.effect === 'heal') {
     for (const o of s.ents) if (o.side === 'p' && inside(o)) o.hp = Math.min(o.max, o.hp + amount);
     s.fx.push({ k: 'heal', x, y, r: c.radius, t: 0, d: 0.7, c: '120,255,150' });
@@ -172,6 +177,8 @@ export function think(s: State, e: Entity, dt: number, byId: Map<number, Entity>
     e.cd = d.hit;
     e.atk = 0.18;
     const dmg = damageOf(e);
+    const splash = d.splash ?? relicSplash(s, e, t);
+    if (e.side === 'p' && !d.building && hasRelic(s, 'vampire')) e.hp = Math.min(e.max, e.hp + dmg * RELIC_FX.vampire);
     if (d.proj) {
       s.proj.push({
         x: e.x,
@@ -180,18 +187,34 @@ export function think(s: State, e: Entity, dt: number, byId: Map<number, Entity>
         tx: t.x,
         ty: t.y,
         dmg,
-        splash: d.splash ?? 0,
+        splash,
         side: e.side,
         k: e.u,
         hitsAir: !!d.hitsAir,
       });
     } else {
-      strike(s, e.side, t, dmg, t.x, t.y, d.splash ?? 0, !!d.hitsAir);
+      strike(s, e.side, t, dmg, t.x, t.y, splash, !!d.hitsAir);
     }
     if (d.kamikaze) e.hp = 0;
   } else if (d.spd > 0) {
     walk(s, e, t.x, t.y, dt * rate);
   }
+}
+
+function relicSplash(s: State, e: Entity, t: Entity): number {
+  if (e.side !== 'p') return 0;
+  if (e.u === 'king') return hasRelic(s, 'bastion') ? RELIC_FX.bastion : 0;
+  return !UNITS[e.u].proj && !UNITS[e.u].building && hasRelic(s, 'cleave') ? RELIC_FX.cleave + UNITS[t.u].r * 0.5 : 0;
+}
+
+export function raiseOne(s: State, u: UnitId, side: Side, x: number, y: number, mult: number, ln: number): Entity {
+  const o = addEntity(s, u, side, x, y, mult);
+  o.ln = ln;
+  if (side === 'p' && u === 'squelette' && hasRelic(s, 'phylactery')) {
+    o.hp = o.max = Math.round(o.max * RELIC_FX.phylactery);
+    o.pow *= RELIC_FX.phylactery;
+  }
+  return o;
 }
 
 function mend(s: State, e: Entity, amount: number, r: number): void {
@@ -207,10 +230,10 @@ function raise(s: State, e: Entity, sm: NonNullable<UnitDef['summon']>, dt: numb
   e.sm = sm.every;
   const mult = e.side === 'p' ? e.pow / s.mods.dmg : 1;
   const dy = e.side === 'p' ? -0.6 : 0.6;
-  for (let i = 0; i < sm.n; i++) {
-    const x = Math.max(0.5, Math.min(COLS - 0.5, e.x + (i - (sm.n - 1) / 2) * 0.8));
-    const o = addEntity(s, sm.u, e.side, x, e.y + dy, mult);
-    o.ln = e.ln;
+  const n = sm.n + (e.side === 'p' && hasRelic(s, 'phylactery') ? 1 : 0);
+  for (let i = 0; i < n; i++) {
+    const x = Math.max(0.5, Math.min(COLS - 0.5, e.x + (i - (n - 1) / 2) * 0.8));
+    raiseOne(s, sm.u, e.side, x, e.y + dy, mult, e.ln);
   }
   s.fx.push({ k: 'puff', x: e.x, y: e.y + dy, r: 0.8, t: 0, d: 0.5, c: '170,140,220' });
 }
