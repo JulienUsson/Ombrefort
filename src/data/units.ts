@@ -44,7 +44,8 @@ export const ENEMY_DMG_PER_FLOOR = 0.04;
 export const ELITE_HP_MULT = 1.15;
 export const WAVE_BASE = 4;
 export const WAVE_PER_FLOOR = 1.8;
-export const WAVE_GROWTH = 0.08;
+export const WAVE_GROWTH = 0.05;
+export const GROUP_GAP = { base: 3.8, perFloor: 0.15, min: 1.6 } as const;
 export const WAVE_SHAPES: Record<'combat' | 'elite' | 'boss', readonly number[]> = {
   combat: [0.6, 0.8, 1],
   elite: [0.8, 1, 1.2],

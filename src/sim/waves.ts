@@ -1,6 +1,6 @@
 import { BRIDGES } from '../data/arena';
 import { FLOORS } from '../data/run';
-import { GROUPS, WAVE_BASE, WAVE_GROWTH, WAVE_PER_FLOOR, WAVE_SHAPES } from '../data/units';
+import { GROUP_GAP, GROUPS, WAVE_BASE, WAVE_GROWTH, WAVE_PER_FLOOR, WAVE_SHAPES } from '../data/units';
 import { pickOne, rand } from './rng';
 import type { GroupEnemyId, SpawnGroup, State } from './types';
 
@@ -8,7 +8,7 @@ function makeWave(s: State, budget: number, opening: GroupEnemyId[], bosses: num
   const f = s.floor;
   const q: SpawnGroup[] = [];
   let t = 1.5;
-  const gap = Math.max(1.1, 3 - f * 0.15);
+  const gap = Math.max(GROUP_GAP.min, GROUP_GAP.base - f * GROUP_GAP.perFloor);
   const pool = (Object.keys(GROUPS) as GroupEnemyId[]).filter((u) => f >= GROUPS[u].from);
   for (let i = 0; i < bosses; i++) q.push({ t: 3 + i * 6, u: 'colosse', n: 1, x: pickOne(s, BRIDGES) });
   const push = (u: GroupEnemyId) => {
@@ -50,9 +50,7 @@ export function startAssault(s: State): void {
   s.wt = 0;
   s.phase = 'play';
   const label =
-    s.wave > 1
-      ? `Vague ${s.wave}`
-      : s.kind === 'boss'
+    s.kind === 'boss'
         ? 'Le Gardien'
         : s.kind === 'elite'
           ? 'Élite'
