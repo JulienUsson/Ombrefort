@@ -2,6 +2,7 @@ import { WON_PAUSE } from './data/arena';
 import type { Pointer } from './render/draw';
 import {
   backTo,
+  draftCard,
   endFight,
   enterRoom,
   fightKind,
@@ -44,7 +45,8 @@ export type Action =
   | 'pause'
   | 'resume'
   | 'abandon'
-  | 'toggle';
+  | 'toggle'
+  | 'draft';
 
 export class App {
   run: Run | null = null;
@@ -185,6 +187,9 @@ export class App {
         break;
       case 'back':
         backTo(run);
+        break;
+      case 'draft':
+        draftCard(run, arg as CardId);
         break;
       case 'toggle':
         this.pick = tapDeckCard(run, this.pick, Number(arg));

@@ -398,6 +398,101 @@ describe('fight', () => {
     for (const e of big) expect(e.hp).toBeLessThan(e.max);
   });
 
+  it('blows a sapper up on the first building it reaches, hurting what stands around', () => {
+    const s = startPlay(fight());
+    const tower = s.ents.find((e) => e.u === 'obelisk' && e.ln === 0);
+    if (!tower) throw new Error('no tower');
+    const foe = addEntity(s, 'rodeur', 'e', tower.x + 0.4, tower.y + 1.6);
+    const sapper = addEntity(s, 'sapeur', 'p', tower.x, tower.y + 6);
+    for (let i = 0; i < 8 / TICK && sapper.hp > 0; i++) {
+      s.wt = 0;
+      s.q = [];
+      foe.frz = 1;
+      step(s, TICK);
+    }
+    expect(s.ents.includes(sapper)).toBe(false);
+    expect(tower.max - tower.hp).toBeCloseTo(UNITS.sapeur.dmg, 0);
+    expect(foe.hp).toBeLessThan(foe.max);
+  });
+
+  it('heals wounded allies around the priestess, and only them', () => {
+    const s = startPlay(fight());
+    const priest = addEntity(s, 'pretresse', 'p', 9, 22);
+    const near = addEntity(s, 'chevalier', 'p', 10, 22);
+    const far = addEntity(s, 'chevalier', 'p', 9, 28);
+    near.hp = far.hp = 300;
+    priest.frz = 0;
+    step(s, 1);
+    expect(near.hp).toBeCloseTo(300 + UNITS.pretresse.heal!, 0);
+    expect(far.hp).toBe(300);
+  });
+
+  it('raises skeletons in her lane, scaled with her level', () => {
+    const s = startPlay(fight());
+    s.mana = MANA_MAX;
+    inHand(s, 'necro', 3);
+    playCard(s, 0, lane(1).x, 25);
+    const necro = s.ents.find((e) => e.u === 'necro');
+    if (!necro) throw new Error('no necro');
+    const skeletons = () => s.ents.filter((e) => e.u === 'squelette');
+    for (let i = 0; i < 2.9 / TICK; i++) {
+      s.wt = 0;
+      step(s, TICK);
+    }
+    expect(skeletons()).toHaveLength(0);
+    advance(s, 0.2);
+    expect(skeletons()).toHaveLength(2);
+    for (const k of skeletons()) {
+      expect(k.ln).toBe(1);
+      expect(k.max).toBe(Math.round(UNITS.squelette.hp * necro.pow));
+    }
+    advance(s, UNITS.necro.summon!.every);
+    expect(skeletons().length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('sends the cavalier past shadows straight at the buildings', () => {
+    const s = startPlay(fight());
+    const rider = addEntity(s, 'cavalier', 'p', lane(0).x, 18);
+    addEntity(s, 'rodeur', 'e', lane(0).x + 0.6, 17);
+    s.wt = 0;
+    step(s, TICK);
+    expect(UNITS[s.ents.find((e) => e.id === rider.tid)?.u ?? 'rodeur'].building).toBe(true);
+  });
+
+  it('speeds up the troops caught in a rage spell, not the shadows', () => {
+    const s = startPlay(fight());
+    const fast = addEntity(s, 'chevalier', 'p', lane(0).x, 25);
+    const slow = addEntity(s, 'chevalier', 'p', lane(1).x, 25);
+    const foe = addEntity(s, 'brute', 'e', lane(0).x + 1.5, 25);
+    inHand(s, 'rage');
+    s.mana = MANA_MAX;
+    playCard(s, 0, fast.x, fast.y);
+    expect(fast.rg).toBeCloseTo(CARDS.rage.kind === 'spell' ? CARDS.rage.rage! : 0);
+    expect(slow.rg).toBeUndefined();
+    expect(foe.rg).toBeUndefined();
+    const [y0, y1] = [fast.y, slow.y];
+    for (let i = 0; i < 1 / TICK; i++) {
+      s.wt = 0;
+      s.q = [];
+      foe.x = 30;
+      step(s, TICK);
+    }
+    expect(y0 - fast.y).toBeCloseTo((y1 - slow.y) * 1.4, 1);
+    advance(s, 6);
+    expect(fast.rg).toBe(0);
+  });
+
+  it('rains arrows on every shadow in a wide area, flyers included', () => {
+    const s = startPlay(fight());
+    const foes = [addEntity(s, 'rodeur', 'e', 6, 8), addEntity(s, 'chauve', 'e', 9, 6), addEntity(s, 'rodeur', 'e', 12, 8)];
+    const out = addEntity(s, 'rodeur', 'e', 9, 2);
+    inHand(s, 'fleches');
+    s.mana = MANA_MAX;
+    playCard(s, 0, 9, 8);
+    for (const e of foes) expect(e.hp).toBe(e.max - 110);
+    expect(out.hp).toBe(out.max);
+  });
+
   it('starts with the keep health carried by the run', () => {
     const s = fight({ keep: 900 });
     expect(s.ents.find((e) => e.u === 'king')?.hp).toBe(900);

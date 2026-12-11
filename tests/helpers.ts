@@ -1,5 +1,7 @@
 import { STARTER_DECK } from '../src/data/cards';
 import { UNITS } from '../src/data/units';
+import { addCard, newRun } from '../src/run/run';
+import type { Run } from '../src/run/types';
 import { type CardId, type CardInst, type FightSetup, type State, TICK, createFight, step } from '../src/sim';
 
 export const deckOf = (keys: readonly CardId[], lvl = 1): CardInst[] => keys.map((key, i) => ({ uid: i + 1, key, lvl }));
@@ -32,4 +34,12 @@ export function startPlay(s: State): State {
   s.phase = 'play';
   s.q = [];
   return s;
+}
+
+export function startRun(seed: number, keys: readonly CardId[] = STARTER_DECK): Run {
+  const run = newRun(seed);
+  delete run.draft;
+  for (const key of keys) addCard(run, key);
+  run.screen = 'map';
+  return run;
 }

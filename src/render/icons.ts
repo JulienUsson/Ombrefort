@@ -31,6 +31,17 @@ export function buildCardIcons(): Record<CardId, string> {
       c.fillStyle = '#2f9a4a';
       c.fillRect(1.22, 0.75, 0.36, 1.3);
       c.fillRect(0.75, 1.22, 1.3, 0.36);
+    } else if (card.kind === 'spell' && card.effect === 'rage') {
+      circ(c, 1.4, 1.4, 1, '#ffd0e6');
+      shade(c, 1.4, 1.4, 1);
+      poly(c, [[1.4, 0.55], [1.75, 1.2], [1.55, 1.2], [1.85, 2.15], [1.15, 1.35], [1.35, 1.35], [1.05, 0.55]], '#d6246e');
+    } else if (card.kind === 'spell' && k === 'fleches') {
+      circ(c, 1.4, 1.4, 1, '#e8dcc4');
+      shade(c, 1.4, 1.4, 1);
+      for (const ox of [-0.45, 0, 0.45]) {
+        line(c, 1.4 + ox + 0.3, 0.7, 1.4 + ox - 0.15, 1.95, '#6b4423', 0.08);
+        poly(c, [[1.4 + ox - 0.22, 2.15], [1.4 + ox - 0.28, 1.88], [1.4 + ox - 0.05, 1.95]], '#5b6470');
+      }
     } else if (card.kind === 'spell' && card.effect === 'bolt') {
       circ(c, 1.4, 1.4, 1, '#3b3357');
       shade(c, 1.4, 1.4, 1);

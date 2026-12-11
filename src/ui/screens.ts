@@ -1,6 +1,6 @@
 import type { App } from '../app';
 import { CARDS, RELICS, levelMult } from '../data/cards';
-import { DECK_GROWTH_EVERY, FLOORS, FORGE_COPIES, MAX_DECK, MIN_DECK, ROOMS } from '../data/run';
+import { DECK_GROWTH_EVERY, DRAFT_ROUNDS, FLOORS, FORGE_COPIES, MAX_DECK, MIN_DECK, ROOMS } from '../data/run';
 import { UNITS } from '../data/units';
 import {
   canEditDeck,
@@ -31,6 +31,9 @@ export const stars = (lvl: number): string => (lvl > 1 ? '★'.repeat(lvl - 1) :
 export function statLine(key: CardId, lvl: number): string {
   const c = CARDS[key];
   const m = levelMult(key, lvl);
+  if (c.kind === 'spell' && c.effect === 'rage') {
+    return `<span class="st"><i>Durée</i> ${((c.rage ?? 0) * m).toFixed(1)} s</span><span class="st"><i>Zone</i> ${c.radius}</span>`;
+  }
   if (c.kind === 'spell') {
     const label = c.effect === 'heal' ? 'Soin' : 'Dégâts';
     const n = c.targets ? ` ×${c.targets}` : '';
@@ -100,7 +103,14 @@ function title(app: App, install: Install): string {
       ? '<p class="note">Pour l\'installer : bouton Partager, puis « Sur l\'écran d\'accueil ».</p>'
       : '';
   const best = app.best ? `<p class="note">Record : étage ${app.best} sur ${FLOORS}.</p>` : '';
-  return `<h2 id="ovt">Ombrefort</h2><p>Descendez les ${FLOORS} étages du donjon. Vous partez avec 4 cartes, votre deck grandit à chaque étage, et votre donjon garde ses blessures jusqu'au bout. À chaque étage, abattez toutes les tours d'ombre.</p><div class="acts">${resume}${inst}</div>${best}`;
+  return `<h2 id="ovt">Ombrefort</h2><p>Descendez les ${FLOORS} étages du donjon. Vous choisissez 4 cartes de départ, votre deck grandit à chaque étage, et votre donjon garde ses blessures jusqu'au bout. À chaque étage, abattez toutes les tours d'ombre.</p><div class="acts">${resume}${inst}</div>${best}`;
+}
+
+function draft(run: Run, icons: Icons): string {
+  const n = run.cards.length;
+  const offer = (run.draft ?? []).map((k) => tile(icons, k, 1, `data-act="draft" data-arg="${k}"`)).join('');
+  const picked = n ? `<p class="note">Déjà choisies : ${run.cards.map((c) => h(CARDS[c.key].name)).join(', ')}.</p>` : '';
+  return `<h3 id="ovt">Votre deck de départ</h3><p>Carte ${n + 1} sur ${DRAFT_ROUNDS.length} : choisissez-en une.</p><div class="tiles duo">${offer}</div>${picked}`;
 }
 
 function map(run: Run): string {
@@ -202,6 +212,8 @@ export function renderOverlay(app: App, key: string, icons: Icons, install: Inst
       return deck(run, icons, app.pick);
     case 'pause':
       return pause();
+    case 'draft':
+      return draft(run, icons);
     case 'map':
       return map(run);
     case 'reward':

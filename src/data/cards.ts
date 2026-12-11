@@ -6,6 +6,20 @@ export const CARDS: Record<CardId, Card> = {
   lucio: { name: 'Lucioles', cost: 2, rarity: 'common', kind: 'troop', unit: 'luciole', count: 4, desc: 'Essaim volant rapide.' },
   bomb: { name: 'Bombardier', cost: 3, rarity: 'common', kind: 'troop', unit: 'bombardier', count: 1, desc: 'Bombes à zone, ne vise que le sol.' },
   faucon: { name: 'Faucon', cost: 3, rarity: 'common', kind: 'troop', unit: 'faucon', count: 1, desc: 'Rapace volant qui chasse tout.' },
+  ecuy: { name: 'Écuyers', cost: 2, rarity: 'common', kind: 'troop', unit: 'ecuyer', count: 4, desc: 'Quatre lames rapides et fragiles.' },
+  chev: { name: 'Chevalier', cost: 4, rarity: 'common', kind: 'troop', unit: 'chevalier', count: 1, desc: 'Encaisse et frappe fort.' },
+  sape: { name: 'Sapeur', cost: 2, rarity: 'common', kind: 'troop', unit: 'sapeur', count: 1, desc: 'Fonce sur un bâtiment et explose.' },
+  fleches: {
+    name: 'Flèches',
+    cost: 2,
+    rarity: 'common',
+    kind: 'spell',
+    effect: 'damage',
+    radius: 4,
+    amount: 110,
+    delay: 0,
+    desc: 'Pluie de flèches sur une large zone.',
+  },
   meteor: {
     name: 'Météore',
     cost: 4,
@@ -32,6 +46,21 @@ export const CARDS: Record<CardId, Card> = {
   golem: { name: 'Golem', cost: 5, rarity: 'rare', kind: 'troop', unit: 'golem', count: 1, desc: 'Énorme réserve de PV.' },
   mage: { name: 'Mage de braise', cost: 4, rarity: 'rare', kind: 'troop', unit: 'mage', count: 1, desc: 'Boules de feu à zone.' },
   bal: { name: 'Baliste', cost: 4, rarity: 'rare', kind: 'troop', unit: 'baliste', count: 1, desc: "Tourelle, s'use en 30 s." },
+  cava: { name: 'Cavalier', cost: 5, rarity: 'rare', kind: 'troop', unit: 'cavalier', count: 1, desc: 'Charge droit sur les tours.' },
+  pret: { name: 'Prêtresse', cost: 4, rarity: 'rare', kind: 'troop', unit: 'pretresse', count: 1, desc: "Soigne les troupes autour d'elle." },
+  necro: { name: 'Nécromante', cost: 5, rarity: 'rare', kind: 'troop', unit: 'necro', count: 1, desc: 'Relève 2 squelettes toutes les 6 s.' },
+  rage: {
+    name: 'Rage',
+    cost: 3,
+    rarity: 'rare',
+    kind: 'spell',
+    effect: 'rage',
+    radius: 3.5,
+    amount: 0,
+    rage: 6,
+    delay: 0,
+    desc: 'Vos troupes vont et frappent 40 % plus vite.',
+  },
   soin: {
     name: 'Soin',
     cost: 3,
@@ -58,6 +87,7 @@ export const CARDS: Record<CardId, Card> = {
 };
 
 export const TOWER_SPELL_MULT = 0.35;
+export const RAGE_MULT = 1.4;
 
 export const CARD_IDS = Object.keys(CARDS) as CardId[];
 

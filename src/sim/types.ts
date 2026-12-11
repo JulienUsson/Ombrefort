@@ -1,5 +1,20 @@
 export type Side = 'p' | 'e';
-export type TroopId = 'lancier' | 'archere' | 'golem' | 'mage' | 'luciole' | 'baliste' | 'bombardier' | 'faucon';
+export type TroopId =
+  | 'lancier'
+  | 'archere'
+  | 'golem'
+  | 'mage'
+  | 'luciole'
+  | 'baliste'
+  | 'bombardier'
+  | 'faucon'
+  | 'chevalier'
+  | 'ecuyer'
+  | 'cavalier'
+  | 'pretresse'
+  | 'necro'
+  | 'squelette'
+  | 'sapeur';
 export type EnemyId = 'rodeur' | 'chauve' | 'cracheur' | 'brute' | 'belier' | 'colosse';
 export type GroupEnemyId = Exclude<EnemyId, 'colosse'>;
 export type TowerId = 'king' | 'obelisk';
@@ -16,7 +31,15 @@ export type CardId =
   | 'meteor'
   | 'gel'
   | 'soin'
-  | 'eclair';
+  | 'eclair'
+  | 'chev'
+  | 'ecuy'
+  | 'cava'
+  | 'pret'
+  | 'necro'
+  | 'sape'
+  | 'fleches'
+  | 'rage';
 export type RelicId = 'regen' | 'dmg' | 'hp' | 'tdmg' | 'sdmg' | 'ample';
 export type Rarity = 'common' | 'rare';
 export type FightKind = 'combat' | 'elite' | 'boss';
@@ -36,6 +59,10 @@ export interface UnitDef {
   building?: boolean;
   buildingsOnly?: boolean;
   life?: number;
+  heal?: number;
+  healR?: number;
+  summon?: { u: TroopId; n: number; every: number };
+  kamikaze?: boolean;
 }
 
 interface CardBase {
@@ -53,11 +80,12 @@ export interface TroopCard extends CardBase {
 
 export interface SpellCard extends CardBase {
   kind: 'spell';
-  effect: 'damage' | 'heal' | 'bolt';
+  effect: 'damage' | 'heal' | 'bolt' | 'rage';
   radius: number;
   amount: number;
   freeze?: number;
   targets?: number;
+  rage?: number;
   delay: number;
 }
 
@@ -87,6 +115,8 @@ export interface Entity {
   fl: number;
   atk: number;
   lk?: number;
+  sm?: number;
+  rg?: number;
   dead?: boolean;
 }
 

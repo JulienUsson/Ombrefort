@@ -106,6 +106,87 @@ export function drawUnit(c: Ctx, u: UnitId, x: number, y: number, t: number, e: 
       poly(c, [[x - 0.12, b + 0.2], [x + 0.12, b + 0.2], [x, b + 0.42]], TEAM);
       break;
     }
+    case 'chevalier':
+      circ(c, x, b, r, TEAM);
+      shade(c, x, b, r);
+      circ(c, x, b - 0.1, 0.3, STEEL);
+      c.fillStyle = '#2a2f3a';
+      c.fillRect(x - 0.18, b - 0.14, 0.36, 0.06);
+      poly(c, [[x - 0.05, b - 0.4], [x + 0.05, b - 0.4], [x, b - 0.62]], '#c0392b');
+      ell(c, x - 0.48, b + 0.1, 0.2, 0.3, '#7d8794');
+      circ(c, x - 0.48, b + 0.1, 0.08, GOLD);
+      line(c, x + 0.45, b + 0.3, x + 0.45, b - 0.75 - sw, '#d9dde3', 0.09);
+      line(c, x + 0.3, b + 0.1, x + 0.6, b + 0.1, GOLD, 0.07);
+      break;
+    case 'ecuyer':
+      circ(c, x, b, r, TEAM);
+      shade(c, x, b, r);
+      circ(c, x, b - 0.06, 0.19, SKIN);
+      c.beginPath();
+      c.arc(x, b - 0.08, 0.21, Math.PI, 0);
+      c.fillStyle = '#8a5a33';
+      c.fill();
+      line(c, x + 0.3, b + 0.15, x + 0.36, b - 0.42 - sw, '#d9dde3', 0.06);
+      break;
+    case 'cavalier':
+      ell(c, x, b + 0.15, 0.42, 0.62, '#7a5132');
+      shade(c, x, b + 0.15, 0.5);
+      ell(c, x, b + 0.72, 0.2, 0.18, '#5e3d24');
+      circ(c, x, b - 0.05, 0.36, TEAM);
+      circ(c, x, b - 0.12, 0.22, STEEL);
+      line(c, x + 0.32, b + 0.15, x + 0.32, b - 0.95 - sw, '#7a5230', 0.08);
+      poly(c, [[x + 0.32, b - 1.2 - sw], [x + 0.22, b - 0.92 - sw], [x + 0.42, b - 0.92 - sw]], STEEL);
+      poly(c, [[x + 0.34, b - 0.85 - sw], [x + 0.62, b - 0.75 - sw], [x + 0.34, b - 0.65 - sw]], GOLD);
+      break;
+    case 'pretresse': {
+      circ(c, x, b, r, '#f2efe6');
+      shade(c, x, b, r);
+      circ(c, x, b - 0.06, 0.2, SKIN);
+      c.beginPath();
+      c.arc(x, b - 0.08, 0.24, Math.PI * 0.85, Math.PI * 2.15);
+      c.fillStyle = '#5fbf7a';
+      c.fill();
+      line(c, x + 0.36, b + 0.35, x + 0.36, b - 0.5, '#c9a35a', 0.07);
+      const g = 0.11 + Math.sin(t * 5) * 0.02;
+      circ(c, x + 0.36, b - 0.56, g * 2, 'rgba(140,255,170,.35)');
+      circ(c, x + 0.36, b - 0.56, g, '#c9ffd6');
+      break;
+    }
+    case 'necro': {
+      circ(c, x, b, r, '#3a2a52');
+      shade(c, x, b, r);
+      poly(c, [[x - 0.32, b - 0.05], [x + 0.32, b - 0.05], [x, b - 0.62]], '#2a1d3d');
+      circ(c, x, b - 0.1, 0.17, '#d8d2e6');
+      circ(c, x - 0.06, b - 0.12, 0.04, '#a77bff');
+      circ(c, x + 0.06, b - 0.12, 0.04, '#a77bff');
+      line(c, x + 0.38, b + 0.35, x + 0.38, b - 0.55, '#4a3a2a', 0.07);
+      const g = 0.12 + Math.sin(t * 6 + x) * 0.03;
+      circ(c, x + 0.38, b - 0.6, g * 1.9, 'rgba(167,123,255,.35)');
+      circ(c, x + 0.38, b - 0.6, g * 0.8, '#d6c2ff');
+      break;
+    }
+    case 'squelette':
+      circ(c, x, b, r, '#e9e4d4');
+      shade(c, x, b, r);
+      circ(c, x - 0.1, b - 0.06, 0.07, '#2a2233');
+      circ(c, x + 0.1, b - 0.06, 0.07, '#2a2233');
+      line(c, x - 0.1, b + 0.14, x + 0.1, b + 0.14, '#2a2233', 0.04);
+      line(c, x + 0.28, b + 0.1, x + 0.34, b - 0.32 - sw, '#bfb8a6', 0.05);
+      break;
+    case 'sapeur':
+      circ(c, x, b, r, TEAM);
+      shade(c, x, b, r);
+      circ(c, x, b - 0.06, 0.2, SKIN);
+      c.beginPath();
+      c.arc(x, b - 0.08, 0.22, Math.PI, 0);
+      c.fillStyle = '#c98a1e';
+      c.fill();
+      c.fillStyle = '#8c2a1e';
+      c.fillRect(x - 0.36, b + 0.05, 0.22, 0.34);
+      c.fillRect(x - 0.1, b + 0.05, 0.22, 0.34);
+      line(c, x - 0.25, b + 0.05, x - 0.32, b - 0.12, '#3a2a1a', 0.04);
+      circ(c, x - 0.32, b - 0.14, 0.05 + Math.abs(Math.sin(t * 18)) * 0.04, '#ffcf3a');
+      break;
     case 'baliste':
       c.fillStyle = '#8a5a2b';
       c.fillRect(x - 0.65, b - 0.6, 1.3, 1.25);

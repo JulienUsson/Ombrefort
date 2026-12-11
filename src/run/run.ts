@@ -1,9 +1,11 @@
-import { CARDS, CARD_IDS, MAX_LEVEL, RELIC_IDS, STARTER_DECK } from '../data/cards';
+import { CARDS, CARD_IDS, MAX_LEVEL, RELIC_IDS } from '../data/cards';
 import {
   ALTAR_FROM,
   BOSS_FLOORS,
   CAMP_FROM,
   DECK_GROWTH_EVERY,
+  DRAFT_CHOICES,
+  DRAFT_ROUNDS,
   MAX_DECK,
   CAMP_REPAIR,
   FORGE_COPIES,
@@ -23,7 +25,7 @@ import type { RoomKind, Run } from './types';
 
 export function newRun(seed: number): Run {
   const run: Run = {
-    version: 8,
+    version: 9,
     seed: normalizeSeed(seed),
     floor: 0,
     cards: [],
@@ -31,15 +33,43 @@ export function newRun(seed: number): Run {
     nextUid: 1,
     relics: [],
     keep: UNITS.king.hp,
-    screen: 'map',
+    screen: 'draft',
     room: null,
     doors: [],
     reward: null,
     kills: 0,
   };
-  for (const key of STARTER_DECK) addCard(run, key);
   run.doors = rollDoors(run, 1);
+  run.draft = rollDraft(run);
   return run;
+}
+
+const draftKind = (key: CardId): 'air' | 'troop' | 'spell' => {
+  const c = CARDS[key];
+  if (c.kind === 'spell') return 'spell';
+  return UNITS[c.unit].hitsAir ? 'air' : 'troop';
+};
+
+export function rollDraft(run: Run): CardId[] {
+  const round = DRAFT_ROUNDS[run.cards.length] ?? 'troop';
+  const owned = (k: CardId) => run.cards.some((c) => c.key === k);
+  const pool = CARD_IDS.filter((k) => !owned(k) && (round === 'troop' ? draftKind(k) !== 'spell' : draftKind(k) === round));
+  const commons = pool.filter((k) => CARDS[k].rarity === 'common');
+  const out: CardId[] = [pickOne(run, commons.length ? commons : pool)];
+  while (out.length < Math.min(DRAFT_CHOICES, pool.length)) out.push(pickOne(run, pool.filter((k) => !out.includes(k))));
+  return out;
+}
+
+export function draftCard(run: Run, key: CardId): boolean {
+  if (run.screen !== 'draft' || !run.draft?.includes(key)) return false;
+  addCard(run, key);
+  if (run.cards.length < DRAFT_ROUNDS.length) {
+    run.draft = rollDraft(run);
+    return true;
+  }
+  delete run.draft;
+  run.screen = 'map';
+  return true;
 }
 
 export const capacityAt = (floor: number): number => Math.min(MAX_DECK, MIN_DECK + Math.floor(floor / DECK_GROWTH_EVERY));
@@ -90,7 +120,7 @@ export function fillDeck(run: Run): void {
   }
 }
 
-export const canEditDeck = (run: Run): boolean => run.screen !== 'fight' && run.screen !== 'over' && run.screen !== 'victory';
+export const canEditDeck = (run: Run): boolean => run.screen !== 'draft' && run.screen !== 'fight' && run.screen !== 'over' && run.screen !== 'victory';
 
 export function toggleDeck(run: Run, uid: number): boolean {
   if (!canEditDeck(run) || !run.cards.some((c) => c.uid === uid)) return false;

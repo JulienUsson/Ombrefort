@@ -2,7 +2,7 @@ import type { CardId, CardInst, RelicId } from '../sim/types';
 
 export type RoomKind = 'combat' | 'elite' | 'camp' | 'altar' | 'boss';
 
-export type Screen = 'map' | 'fight' | 'reward' | 'camp' | 'forge' | 'altar' | 'purge' | 'over' | 'victory';
+export type Screen = 'draft' | 'map' | 'fight' | 'reward' | 'camp' | 'forge' | 'altar' | 'purge' | 'over' | 'victory';
 
 export interface Reward {
   relics: RelicId[];
@@ -10,7 +10,7 @@ export interface Reward {
 }
 
 export interface Run {
-  version: 8;
+  version: 9;
   seed: number;
   floor: number;
   cards: CardInst[];
@@ -22,5 +22,6 @@ export interface Run {
   room: RoomKind | null;
   doors: RoomKind[];
   reward: Reward | null;
+  draft?: CardId[];
   kills: number;
 }
