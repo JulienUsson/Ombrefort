@@ -3,11 +3,11 @@ import { GROUP_GAP, GROUPS, LANE_BUDGET, OVERTIME, WAVE_BASE, WAVE_GROWTH, WAVE_
 import { pickOne, rand } from './rng';
 import type { GroupEnemyId, SpawnGroup, State } from './types';
 
-function makeWave(s: State, budget: number, opening: GroupEnemyId[], bosses: number): SpawnGroup[] {
+function makeWave(s: State, budget: number, opening: GroupEnemyId[], bosses: number, rush = 1): SpawnGroup[] {
   const f = s.floor;
   const q: SpawnGroup[] = [];
   let t = 1.5;
-  const gap = Math.max(GROUP_GAP.min, GROUP_GAP.base - f * GROUP_GAP.perFloor);
+  const gap = Math.max(GROUP_GAP.min, GROUP_GAP.base - f * GROUP_GAP.perFloor) / rush;
   const pool = (Object.keys(GROUPS) as GroupEnemyId[]).filter((u) => f >= GROUPS[u].from);
   for (let i = 0; i < bosses; i++) q.push({ t: 3 + i * 6, u: 'colosse', n: 1, ln: Math.floor(rand(s) * s.lanes.length) });
   const push = (u: GroupEnemyId) => {
@@ -21,7 +21,9 @@ function makeWave(s: State, budget: number, opening: GroupEnemyId[], bosses: num
   return q.sort((a, b) => a.t - b.t);
 }
 
-const waveBase = (s: State): number => (WAVE_BASE + s.floor * WAVE_PER_FLOOR) * (LANE_BUDGET[s.lanes.length] ?? 1);
+const floorBase = (s: State): number => WAVE_BASE + s.floor * WAVE_PER_FLOOR;
+
+const waveBase = (s: State): number => floorBase(s) * (LANE_BUDGET[s.lanes.length] ?? 1);
 
 export function nextWave(s: State): SpawnGroup[] {
   const scripted = s.waves.shift();
@@ -30,7 +32,7 @@ export function nextWave(s: State): SpawnGroup[] {
   const top = Math.max(...shape);
   const extra = s.wave + 1 - shape.length;
   const overtime = (Math.max(0, s.time - OVERTIME.from) / 60) * OVERTIME.perMinute;
-  return makeWave(s, waveBase(s) * (top + WAVE_GROWTH * extra + overtime), [], 0);
+  return makeWave(s, waveBase(s) * (top + WAVE_GROWTH * extra) + floorBase(s) * overtime, [], 0, 1 + overtime);
 }
 
 export function makeWaves(s: State): SpawnGroup[][] {

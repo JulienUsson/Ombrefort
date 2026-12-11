@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CARDS, MAX_LEVEL, STARTER_DECK } from '../src/data/cards';
-import { BOSS_FLOORS, DRAFT_ROUNDS, FLOORS, MIN_DECK } from '../src/data/run';
+import { BOSS_FLOORS, CAMP_FLOORS, DRAFT_ROUNDS, FLOORS, GOLD, MAP, MIN_DECK } from '../src/data/run';
 import { LAYOUTS } from '../src/data/layouts';
 import { UNITS } from '../src/data/units';
 import {
@@ -23,7 +23,7 @@ import {
   purgeCard,
   layoutFor,
   repairKeep,
-  rollDoors,
+  reachable,
   sealPact,
   takeCard,
   takeRelic,
@@ -32,7 +32,7 @@ import {
   upgradeCard,
 } from '../src/run/run';
 import { migrate } from '../src/run/save';
-import type { Run } from '../src/run/types';
+import type { RoomKind, Run } from '../src/run/types';
 import { type State, TICK, canAct, cardOf, isTower, playCard, rand, step } from '../src/sim';
 import { startRun } from './helpers';
 
@@ -42,9 +42,10 @@ function winFight(run: Run, fight: State | null): void {
   endFight(run, fight);
 }
 
-function enter(run: Run, room: Run['doors'][number]): State | null {
+function enter(run: Run, room: RoomKind): State | null {
   run.screen = 'map';
-  run.doors = [room];
+  run.map[run.floor] = [{ kind: room, x: 0.5, next: [0] }];
+  run.pos = -1;
   return enterRoom(run, 0);
 }
 
@@ -98,7 +99,9 @@ describe('run', () => {
     expect(run.cards.map((c) => c.key)).toEqual([...STARTER_DECK]);
     expect(run.deck).toHaveLength(4);
     expect(run.floor).toBe(0);
-    expect(run.doors).toEqual(['combat']);
+    expect(reachable(run)).toEqual([0, 1, 2]);
+    expect(run.map[0]?.every((n) => n.kind === 'combat')).toBe(true);
+    expect(run.gold).toBe(GOLD.start);
   });
 
   it('grows the deck with the card picked after a fight', () => {
@@ -116,7 +119,8 @@ describe('run', () => {
     expect(run.cards.at(-1)?.key).toBe(pick);
     expect(run.deck).toHaveLength(5);
     expect(run.screen).toBe('map');
-    expect(run.doors).toContain('combat');
+    expect(run.gold).toBeGreaterThanOrEqual(GOLD.start + GOLD.combat[0]);
+    expect(reachable(run).length).toBeGreaterThan(0);
   });
 
   it('can skip a card reward', () => {
@@ -171,21 +175,37 @@ describe('run', () => {
     expect(run.cards).toHaveLength(5);
   });
 
-  it('builds doors that always include a fight and follow the unlock floors', () => {
-    const run = startRun(6);
-    for (let floor = 1; floor <= FLOORS; floor++) {
-      for (let i = 0; i < 20; i++) {
-        const doors = rollDoors(run, floor);
-        if (BOSS_FLOORS.includes(floor)) {
-          expect(doors).toEqual(['boss']);
-          continue;
+  it('builds a map where every room is reachable, bosses close each act and paths never cross', () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      const map = startRun(seed).map;
+      expect(map).toHaveLength(FLOORS);
+      map.forEach((row, f) => {
+        const floor = f + 1;
+        if (BOSS_FLOORS.includes(floor)) expect(row.map((n) => n.kind)).toEqual(['boss']);
+        if (floor === 1) expect(row.every((n) => n.kind === 'combat')).toBe(true);
+        if (CAMP_FLOORS.includes(floor)) expect(row.every((n) => n.kind === 'camp' || n.kind === 'shop')).toBe(true);
+        if (floor < MAP.eliteFrom) expect(row.some((n) => n.kind === 'elite')).toBe(false);
+        if (f < map.length - 1) for (const n of row) expect(n.next.length).toBeGreaterThan(0);
+        if (f > 0) {
+          const into = new Set(map[f - 1]!.flatMap((n) => n.next));
+          expect(into.size).toBe(row.length);
+          map[f - 1]!.forEach((n, i) => {
+            if (i > 0) expect(Math.min(...n.next)).toBeGreaterThanOrEqual(Math.max(...map[f - 1]![i - 1]!.next));
+          });
         }
-        expect(doors).toContain('combat');
-        expect(new Set(doors).size).toBe(doors.length);
-        if (floor < 3) expect(doors).not.toContain('elite');
-        if (floor < 2) expect(doors).toEqual(['combat']);
-      }
+      });
     }
+  });
+
+  it('only lets the player move along the paths of the map', () => {
+    const run = startRun(66);
+    enterRoom(run, 1);
+    run.screen = 'map';
+    const open = reachable(run);
+    expect(open).toEqual(run.map[0]![1]!.next);
+    const closed = run.map[1]!.findIndex((_, i) => !open.includes(i));
+    if (closed >= 0) expect(enterRoom(run, closed)).toBeNull();
+    expect(run.trail).toEqual([1]);
   });
 
   it('repairs the keep at the campfire', () => {
@@ -346,7 +366,7 @@ describe('run', () => {
     const old: Record<string, unknown> = { ...v1, version: 1, deck: cards, floor: 1, screen: 'fight' };
     delete old.cards;
     const save = migrate({ run: old as never, fight: {} as never });
-    expect(save?.run.version).toBe(10);
+    expect(save?.run.version).toBe(11);
     expect(save?.run.cards).toHaveLength(5);
     expect(save?.run.deck).toHaveLength(4);
     expect(save?.fight).toBeNull();
@@ -357,7 +377,7 @@ describe('run', () => {
     const cards = (run.cards as Record<string, unknown>[]).map((c, i) => (i === 0 ? { ...c, item: 'siege' } : c));
     const fight = { phase: 'play' } as never;
     const save = migrate({ run: { ...run, version: 4, towers: [null, 800, 1500], cards, items: ['garde'], reward: { relics: [], items: ['chasse'], cards: ['golem'] } }, fight });
-    expect(save?.run.version).toBe(10);
+    expect(save?.run.version).toBe(11);
     expect(save?.run).not.toHaveProperty('items');
     expect(save?.run.cards.some((c) => 'item' in c)).toBe(false);
     expect(save?.run.reward).toEqual({ relics: [], cards: ['golem'] });
@@ -431,7 +451,7 @@ describe('run', () => {
       const run = startRun(seed);
       for (let guard = 0; guard < 200 && run.screen !== 'over' && run.screen !== 'victory'; guard++) {
         if (run.screen === 'map') {
-          const fight = enterRoom(run, 0);
+          const fight = enterRoom(run, reachable(run)[0] ?? 0);
           if (fight) {
             for (let i = 0; i < 900 / TICK && (fight.phase === 'play' || fight.phase === 'between'); i++) {
               step(fight, TICK);

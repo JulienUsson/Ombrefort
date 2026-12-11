@@ -1,6 +1,7 @@
 import type { App } from '../app';
 import { CARDS, RELICS, RELIC_IDS, levelMult } from '../data/cards';
-import { DECK_GROWTH_EVERY, DRAFT_ROUNDS, FLOORS, FORGE_COPIES, MAX_DECK, MIN_DECK, ROOMS } from '../data/run';
+import { EVENTS } from '../data/events';
+import { DECK_GROWTH_EVERY, DRAFT_ROUNDS, FLOORS, FORGE_COPIES, MAX_DECK, MIN_DECK, ROOMS, SHOP } from '../data/run';
 import { GROUPS, SHADOWS, UNITS } from '../data/units';
 import { unitIcon } from '../render/icons';
 import {
@@ -16,9 +17,12 @@ import {
   deckCards,
   pactCost,
   reserveCards,
+  purgePrice,
+  reachable,
   upgradable,
 } from '../run/run';
-import type { Run } from '../run/types';
+import { canShopPurge, cardPrice, eventOptions, healPrice } from '../run/rooms';
+import type { RoomKind, Run } from '../run/types';
 import type { CardId, CardInst, EnemyId, RelicTag, UnitDef, UnitId } from '../sim';
 import { escapeHtml as h } from './dom';
 import type { Install } from './pwa';
@@ -204,13 +208,96 @@ function draft(run: Run, icons: Icons): string {
   return `<h3 id="ovt">Votre deck de départ</h3><p>Carte ${n + 1} sur ${DRAFT_ROUNDS.length} : choisissez-en une.</p><div class="tiles duo">${offer}</div>${picked}`;
 }
 
+const ROOM_ICON: Record<RoomKind, string> = {
+  combat: '<path d="M5 19l9-9m0 0l3-3 2 2-3 3m-2-2l2 2M7 17l-2-2M19 19l-9-9m0 0L7 7 5 9l3 3m2-2l-2 2M17 17l2-2"/>',
+  elite: '<path d="M12 3a7 7 0 0 0-5 12v3h10v-3a7 7 0 0 0-5-12z"/><circle cx="9.5" cy="11" r="1.6" fill="currentColor"/><circle cx="14.5" cy="11" r="1.6" fill="currentColor"/><path d="M10 18v2m4-2v2"/>',
+  camp: '<path d="M12 3c3 4 6 6 6 10a6 6 0 0 1-12 0c0-3 2-4 3-7 1 2 2 3 3 3 0-2 0-4 0-6z"/>',
+  shop: '<path d="M6 9h12l-1 11H7zM9 9a3 3 0 0 1 6 0"/>',
+  event: '<path d="M9 9a3 3 0 1 1 4 2.8c-.7.3-1 .9-1 1.7V15"/><circle cx="12" cy="18.5" r="1" fill="currentColor"/>',
+  altar: '<path d="M5 20h14M7 20v-6h10v6M12 14V5m-3 3l3-3 3 3"/>',
+  boss: '<path d="M4 18h16l-1-10-4 4-3-7-3 7-4-4z"/>',
+};
+
+const roomIcon = (k: RoomKind): string =>
+  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ROOM_ICON[k]}</svg>`;
+
+const ROW = 64;
+
+function mapView(run: Run): string {
+  const open = run.screen === 'map' ? reachable(run) : [];
+  const lines: string[] = [];
+  const nodes: string[] = [];
+  const y = (f: number) => f * ROW + ROW / 2;
+  run.map.forEach((row, f) => {
+    row.forEach((n, i) => {
+      for (const j of n.next) {
+        const to = run.map[f + 1]?.[j];
+        if (!to) continue;
+        const walked = run.trail[f] === i && run.trail[f + 1] === j;
+        lines.push(`<line x1="${n.x * 100}" y1="${y(f)}" x2="${to.x * 100}" y2="${y(f + 1)}"${walked ? ' class="walked"' : ''}/>`);
+      }
+      const here = f === run.floor && open.includes(i);
+      const done = run.trail[f] === i && f < run.floor;
+      const cls = `node ${n.kind}${here ? ' open' : ''}${done ? ' done' : ''}${f < run.floor && !done ? ' past' : ''}`;
+      const style = `left:${n.x * 100}%;top:${y(f)}px`;
+      const label = `${ROOMS[n.kind].name}, étage ${f + 1}`;
+      nodes.push(
+        here
+          ? `<button class="${cls}" style="${style}" data-act="door" data-arg="${i}" aria-label="${h(label)}"${f === run.floor ? ' data-focus' : ''}>${roomIcon(n.kind)}</button>`
+          : `<span class="${cls}" style="${style}" title="${h(label)}">${roomIcon(n.kind)}</span>`,
+      );
+    });
+  });
+  const marks = run.map.map((_, f) => `<i style="top:${y(f)}px">${f + 1}</i>`).join('');
+  const height = run.map.length * ROW;
+  return `<div class="map" style="height:${height}px"><svg viewBox="0 0 100 ${height}" preserveAspectRatio="none" aria-hidden="true">${lines.join('')}</svg>${marks}${nodes.join('')}</div>`;
+}
+
+const legend = (): string =>
+  `<ul class="legend">${(['combat', 'elite', 'event', 'shop', 'camp', 'altar', 'boss'] as RoomKind[])
+    .map((k) => `<li><span class="node ${k}">${roomIcon(k)}</span><b>${ROOMS[k].name}</b><small>${h(ROOMS[k].desc)}</small></li>`)
+    .join('')}</ul>`;
+
+const purse = (run: Run): string => `<span class="gold">${run.gold} or</span>`;
+
 function map(run: Run): string {
   const floor = currentFloor(run);
-  const doors = run.doors
-    .map((k, i) => `<button class="door ${k}" data-act="door" data-arg="${i}"><b>${ROOMS[k].name}</b><span>${ROOMS[k].desc}</span></button>`)
+  return `<h3 id="ovt">Étage ${floor} sur ${FLOORS}</h3><p>Choisissez votre chemin : touchez une salle qui brille. ${purse(run)}</p>${towers(run)}${mapView(run)}${legend()}<div class="acts"><button class="btn alt" data-act="deck">Gérer le deck (${deckLine(run)})</button><button class="btn alt" data-act="bestiary">Bestiaire</button></div>`;
+}
+
+function shop(run: Run, icons: Icons): string {
+  const s = run.shop;
+  if (!s) return '';
+  const sold = (k: string) => s.sold.includes(k);
+  const cards = s.cards
+    .map((k) => {
+      const price = cardPrice(k);
+      const off = sold(k) || run.gold < price;
+      const owned = run.cards.find((c) => c.key === k);
+      return tile(icons, k, owned?.lvl ?? 1, `data-act="buy-card" data-arg="${k}"${off ? ' disabled' : ''}`, `<span class="price">${sold(k) ? 'Vendu' : `${price} or`}</span>${owned ? '<span class="tag">Fusion avec votre carte</span>' : ''}`);
+    })
     .join('');
-  const lead = run.doors.length > 1 ? 'Choisissez une porte.' : run.doors[0] === 'boss' ? 'Le Gardien vous attend.' : 'Une seule porte mène plus bas.';
-  return `<h3 id="ovt">Étage ${floor} sur ${FLOORS}</h3><p>${lead}</p>${towers(run)}<div class="opts">${doors}</div><div class="acts"><button class="btn alt" data-act="deck">Gérer le deck (${deckLine(run)})</button><button class="btn alt" data-act="bestiary">Bestiaire</button></div>`;
+  const relics = s.relics
+    .map((id) => {
+      const off = sold(id) || run.gold < SHOP.relic;
+      return `<button class="opt" data-act="buy-relic" data-arg="${id}"${off ? ' disabled' : ''}><b>${h(RELICS[id].name)} <em class="rtag">${RELICS[id].tag}</em></b><span>${h(RELICS[id].desc)}</span><span class="price">${sold(id) ? 'Vendu' : `${SHOP.relic} or`}</span></button>`;
+    })
+    .join('');
+  const purge = canShopPurge(run);
+  const healOk = !sold('heal') && run.gold >= healPrice() && run.keep < UNITS.king.hp;
+  const services = `<button class="opt" data-act="purge-open"${purge ? '' : ' disabled'}><b>Retirer une carte</b><span>${sold('purge') ? 'Déjà fait ici.' : canPurge(run) ? 'Une carte quitte votre collection.' : `Il faut plus de ${MIN_DECK} cartes.`}</span><span class="price">${purgePrice(run)} or</span></button><button class="opt" data-act="buy-heal"${healOk ? '' : ' disabled'}><b>Réparer le donjon</b><span>Il regagne ${SHOP.healShare * 100} % de ses PV.</span><span class="price">${sold('heal') ? 'Vendu' : `${healPrice()} or`}</span></button>`;
+  return `<h3 id="ovt">Boutique</h3><p>Un marchand nain a installé son étal entre deux colonnes. ${purse(run)}</p><h4>Cartes</h4><div class="tiles">${cards}</div><h4>Reliques</h4><div class="opts">${relics || '<p class="note">Plus aucune relique à vendre.</p>'}</div><h4>Services</h4><div class="opts">${services}</div><div class="acts"><button class="btn" data-act="leave">Partir</button></div>`;
+}
+
+function event(run: Run): string {
+  const ev = run.event;
+  if (!ev) return '';
+  const e = EVENTS[ev.id];
+  if (ev.done) return `<h3 id="ovt">${h(e.name)}</h3><p>${h(ev.done)}</p>${towers(run)}<p>${purse(run)}</p><div class="acts"><button class="btn" data-act="leave">Continuer</button></div>`;
+  const opts = eventOptions(run)
+    .map((o) => `<button class="opt" data-act="event" data-arg="${o.id}"${o.ok ? '' : ' disabled'}><b>${h(o.label)}</b><span>${h(o.desc)}</span></button>`)
+    .join('');
+  return `<h3 id="ovt">${h(e.name)}</h3><p>${h(e.text)}</p>${towers(run)}<p>${purse(run)}</p><div class="opts">${opts}</div><div class="acts"><button class="link" data-act="leave">Passer son chemin</button></div>`;
 }
 
 function reward(run: Run, icons: Icons): string {
@@ -233,7 +320,8 @@ function reward(run: Run, icons: Icons): string {
       return tile(icons, k, owned.lvl, `data-act="card" data-arg="${k}"`, `<span class="tag">${tag}</span>`);
     })
     .join('');
-  return `<h3 id="ovt">Étage conquis</h3><p>${run.deck.length < capacityAt(run.floor + 1) ? 'Choisissez une carte : elle rejoint directement votre deck.' : 'Choisissez une carte : votre deck est plein, elle part en réserve.'}</p><div class="tiles">${cards}</div><div class="acts"><button class="link" data-act="card" data-arg="">Passer</button></div>`;
+  const gold = r.gold ? `<p class="gold">+${r.gold} or (${run.gold} au total)</p>` : '';
+  return `<h3 id="ovt">${run.room === 'event' ? 'Butin' : 'Étage conquis'}</h3>${gold}<p>${run.deck.length < capacityAt(run.floor + 1) ? 'Choisissez une carte : elle rejoint directement votre deck.' : 'Choisissez une carte : votre deck est plein, elle part en réserve.'}</p><div class="tiles">${cards}</div><div class="acts"><button class="link" data-act="card" data-arg="">Passer</button></div>`;
 }
 
 function camp(run: Run): string {
@@ -309,6 +397,10 @@ export function renderOverlay(app: App, key: string, icons: Icons, install: Inst
       return draft(run, icons);
     case 'map':
       return map(run);
+    case 'shop':
+      return shop(run, icons);
+    case 'event':
+      return event(run);
     case 'reward':
       return reward(run, icons);
     case 'camp':
