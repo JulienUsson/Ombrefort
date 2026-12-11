@@ -19,6 +19,18 @@ export interface View {
   dpr: number;
 }
 
+const facing = new Map<number, number>();
+
+function faceAngle(e: Entity, byId: Map<number, Entity>): number {
+  const prev = facing.get(e.id) ?? 0;
+  const t = byId.get(e.tid);
+  const goal = t ? (e.side === 'p' ? Math.atan2(t.x - e.x, e.y - t.y) : Math.atan2(e.x - t.x, t.y - e.y)) : 0;
+  const diff = Math.atan2(Math.sin(goal - prev), Math.cos(goal - prev));
+  const next = prev + diff * (t ? 0.25 : 0.06);
+  facing.set(e.id, next);
+  return next;
+}
+
 export function render(c: Ctx, s: State, view: View, ptr: Pointer | null, clock: number): void {
   c.setTransform(view.scale * view.dpr, 0, 0, view.scale * view.dpr, 0, 0);
   c.clearRect(0, 0, COLS, ROWS);
@@ -36,8 +48,10 @@ export function render(c: Ctx, s: State, view: View, ptr: Pointer | null, clock:
   const list = s.ents
     .filter((e) => e.hp > 0)
     .sort((a, b) => Number(!!UNITS[a.u].air) - Number(!!UNITS[b.u].air) || a.y - b.y);
+  const byId = new Map(s.ents.map((e) => [e.id, e]));
+  if (facing.size > s.ents.length * 2 + 50) for (const id of facing.keys()) if (!byId.has(id)) facing.delete(id);
   for (const e of list) {
-    drawUnit(c, e.u, e.x, e.y, clock, e);
+    drawUnit(c, e.u, e.x, e.y, clock, e, UNITS[e.u].building ? 0 : faceAngle(e, byId));
     const r = UNITS[e.u].r;
     const yy = e.y - (UNITS[e.u].air ? 0.35 : 0);
     if (e.frz > 0) circ(c, e.x, yy, r + 0.08, 'rgba(170,225,255,.55)');

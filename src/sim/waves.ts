@@ -1,5 +1,5 @@
 import { FLOORS } from '../data/run';
-import { GROUP_GAP, GROUPS, LANE_BUDGET, WAVE_BASE, WAVE_GROWTH, WAVE_PER_FLOOR, WAVE_SHAPES } from '../data/units';
+import { GROUP_GAP, GROUPS, LANE_BUDGET, OVERTIME, WAVE_BASE, WAVE_GROWTH, WAVE_PER_FLOOR, WAVE_SHAPES } from '../data/units';
 import { pickOne, rand } from './rng';
 import type { GroupEnemyId, SpawnGroup, State } from './types';
 
@@ -29,7 +29,8 @@ export function nextWave(s: State): SpawnGroup[] {
   const shape = WAVE_SHAPES[s.kind];
   const top = Math.max(...shape);
   const extra = s.wave + 1 - shape.length;
-  return makeWave(s, waveBase(s) * (top + WAVE_GROWTH * extra), [], 0);
+  const overtime = (Math.max(0, s.time - OVERTIME.from) / 60) * OVERTIME.perMinute;
+  return makeWave(s, waveBase(s) * (top + WAVE_GROWTH * extra + overtime), [], 0);
 }
 
 export function makeWaves(s: State): SpawnGroup[][] {

@@ -6,6 +6,7 @@ import {
   DECK_GROWTH_EVERY,
   MAX_DECK,
   CAMP_REPAIR,
+  FORGE_COPIES,
   ELITE_FROM,
   FLOORS,
   MIN_DECK,
@@ -22,7 +23,7 @@ import type { RoomKind, Run } from './types';
 
 export function newRun(seed: number): Run {
   const run: Run = {
-    version: 6,
+    version: 7,
     seed: normalizeSeed(seed),
     floor: 0,
     cards: [],
@@ -50,17 +51,32 @@ export const deckCards = (run: Run): CardInst[] =>
 
 export const reserveCards = (run: Run): CardInst[] => run.cards.filter((c) => !run.deck.includes(c.uid));
 
-export const fusedLevel = (have: number, add: number): number => Math.min(MAX_LEVEL, Math.max(have, add) + 1);
+export const copiesFor = (lvl: number): number => 1 + (lvl * (lvl - 1)) / 2;
+
+export const copiesOf = (c: CardInst): number => c.n ?? copiesFor(c.lvl);
+
+export function levelOf(n: number): number {
+  let lvl = 1;
+  while (lvl < MAX_LEVEL && copiesFor(lvl + 1) <= n) lvl++;
+  return lvl;
+}
+
+export const nextLevelAt = (c: CardInst): number | null => (c.lvl >= MAX_LEVEL ? null : copiesFor(c.lvl + 1));
+
+function gainCopies(c: CardInst, n: number): void {
+  c.n = Math.min(copiesFor(MAX_LEVEL), copiesOf(c) + n);
+  c.lvl = Math.max(c.lvl, levelOf(c.n));
+}
 
 export const maxedCard = (run: Run, key: CardId): boolean => run.cards.some((c) => c.key === key && c.lvl >= MAX_LEVEL);
 
 export function addCard(run: Run, key: CardId, lvl = 1): CardInst {
   const owned = run.cards.find((c) => c.key === key);
   if (owned) {
-    owned.lvl = fusedLevel(owned.lvl, lvl);
+    gainCopies(owned, copiesFor(lvl));
     return owned;
   }
-  const card = { uid: run.nextUid++, key, lvl };
+  const card = { uid: run.nextUid++, key, lvl, n: copiesFor(lvl) };
   run.cards.push(card);
   if (run.deck.length < deckCapacity(run)) run.deck.push(card.uid);
   return card;
@@ -114,7 +130,7 @@ export function mergeDuplicates(run: Run): void {
     if (!keep) continue;
     for (const lose of rest) {
       if (run.cards.length <= MIN_DECK) return;
-      keep.lvl = fusedLevel(keep.lvl, lose.lvl);
+      gainCopies(keep, copiesOf(lose));
       const slot = run.deck.indexOf(lose.uid);
       run.cards = run.cards.filter((c) => c.uid !== lose.uid);
       if (slot >= 0) {
@@ -265,7 +281,7 @@ export function openForge(run: Run): void {
 export function upgradeCard(run: Run, uid: number): void {
   const card = run.cards.find((c) => c.uid === uid);
   if (run.screen !== 'forge' || !card || card.lvl >= MAX_LEVEL) return;
-  card.lvl++;
+  gainCopies(card, FORGE_COPIES);
   nextFloor(run);
 }
 

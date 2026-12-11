@@ -1,6 +1,6 @@
 import type { App } from '../app';
 import { CARDS, RELICS, levelMult } from '../data/cards';
-import { DECK_GROWTH_EVERY, FLOORS, MAX_DECK, MIN_DECK, ROOMS } from '../data/run';
+import { DECK_GROWTH_EVERY, FLOORS, FORGE_COPIES, MAX_DECK, MIN_DECK, ROOMS } from '../data/run';
 import { UNITS } from '../data/units';
 import {
   canEditDeck,
@@ -9,7 +9,9 @@ import {
   currentFloor,
   capacityAt,
   deckCapacity,
-  fusedLevel,
+  copiesOf,
+  levelOf,
+  nextLevelAt,
   deckCards,
   pactCost,
   reserveCards,
@@ -61,11 +63,16 @@ const deckTiles = (
         c.key,
         c.lvl,
         act ? `data-act="${act}" data-arg="${c.uid}"${disabled ? ' disabled' : ''}${c.uid === pick ? ' data-picked' : ''}` : '',
-        extra?.(c) ?? '',
+        progress(c) + (extra?.(c) ?? ''),
       ),
     )
     .join('')}</div>`;
 
+
+const progress = (c: CardInst): string => {
+  const at = nextLevelAt(c);
+  return `<span class="prog">${at === null ? 'Niveau max' : `${copiesOf(c)} / ${at} exemplaires`}</span>`;
+};
 
 const inReserve = (run: Run) => (c: CardInst) => (run.deck.includes(c.uid) ? '' : '<span class="tag">En réserve</span>');
 
@@ -118,8 +125,11 @@ function reward(run: Run, icons: Icons): string {
     .map((k) => {
       const owned = run.cards.find((c) => c.key === k);
       if (!owned) return tile(icons, k, 1, `data-act="card" data-arg="${k}"`);
-      const to = fusedLevel(owned.lvl, 1);
-      return tile(icons, k, to, `data-act="card" data-arg="${k}"`, `<span class="tag">Fusion : votre carte passe niv. ${owned.lvl} → ${to}</span>`);
+      const n = copiesOf(owned) + 1;
+      const to = levelOf(n);
+      const at = nextLevelAt(owned);
+      const tag = to > owned.lvl ? `Fusion : votre carte passe niv. ${to}` : `Fusion : ${n} / ${at} exemplaires vers le niv. ${owned.lvl + 1}`;
+      return tile(icons, k, owned.lvl, `data-act="card" data-arg="${k}"`, `<span class="tag">${tag}</span>`);
     })
     .join('');
   return `<h3 id="ovt">Étage conquis</h3><p>${run.deck.length < capacityAt(run.floor + 1) ? 'Choisissez une carte : elle rejoint directement votre deck.' : 'Choisissez une carte : votre deck est plein, elle part en réserve.'}</p><div class="tiles">${cards}</div><div class="acts"><button class="link" data-act="card" data-arg="">Passer</button></div>`;
@@ -127,11 +137,11 @@ function reward(run: Run, icons: Icons): string {
 
 function camp(run: Run): string {
   const up = upgradable(run).length > 0;
-  return `<h3 id="ovt">Feu de camp</h3><p>Un moment de répit avant de descendre.</p>${towers(run)}<div class="opts"><button class="opt" data-act="repair"><b>Réparer le donjon</b><span>Il regagne la moitié de ses PV.</span></button><button class="opt" data-act="forge"${up ? '' : ' disabled'}><b>Améliorer une carte</b><span>${up ? 'Une carte gagne un niveau : +20 % de PV et de dégâts, +25 % pour un sort.' : 'Toutes vos cartes sont au niveau maximum.'}</span></button></div>`;
+  return `<h3 id="ovt">Feu de camp</h3><p>Un moment de répit avant de descendre.</p>${towers(run)}<div class="opts"><button class="opt" data-act="repair"><b>Réparer le donjon</b><span>Il regagne la moitié de ses PV.</span></button><button class="opt" data-act="forge"${up ? '' : ' disabled'}><b>Renforcer une carte</b><span>${up ? `Une carte gagne ${FORGE_COPIES} exemplaires vers son prochain niveau.` : 'Toutes vos cartes sont au niveau maximum.'}</span></button></div>`;
 }
 
 const forge = (run: Run, icons: Icons): string =>
-  `<h3 id="ovt">Améliorer une carte</h3><p>Choisissez la carte à renforcer.</p>${deckTiles(icons, upgradable(run), 'upgrade', (c) => `<span class="up">Niv. ${c.lvl} → ${c.lvl + 1}</span>${inReserve(run)(c)}`)}<div class="acts"><button class="link" data-act="back">Retour</button></div>`;
+  `<h3 id="ovt">Renforcer une carte</h3><p>Elle gagne ${FORGE_COPIES} exemplaires.</p>${deckTiles(icons, upgradable(run), 'upgrade', (c) => `<span class="up">${levelOf(copiesOf(c) + FORGE_COPIES) > c.lvl ? `Niv. ${c.lvl} → ${levelOf(copiesOf(c) + FORGE_COPIES)}` : `+${FORGE_COPIES} exemplaires`}</span>${inReserve(run)(c)}`)}<div class="acts"><button class="link" data-act="back">Retour</button></div>`;
 
 function altar(run: Run): string {
   const purge = canPurge(run);

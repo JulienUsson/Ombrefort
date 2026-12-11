@@ -13,13 +13,19 @@ function horns(c: Ctx, x: number, y: number, s: number): void {
   poly(c, [[x + s * 0.7, y], [x + s * 1.25, y - s * 0.9], [x + s * 0.35, y - s * 0.35]], HORN);
 }
 
-export function drawUnit(c: Ctx, u: UnitId, x: number, y: number, t: number, e: Entity | null): void {
+export function drawUnit(c: Ctx, u: UnitId, x: number, y: number, t: number, e: Entity | null, ang = 0): void {
   const d = UNITS[u];
   const r = d.r;
   const air = !!d.air;
   ell(c, x, y + r * 0.6 + (air ? 0.45 : 0), r * 0.95, r * 0.42, 'rgba(0,0,0,.22)');
   const b = y + (air ? -0.35 + Math.sin(t * 7 + x * 3) * 0.07 : Math.sin(t * 6 + x * 5) * 0.025);
   const sw = e ? e.atk * 2.2 : 0;
+  c.save();
+  if (ang) {
+    c.translate(x, b);
+    c.rotate(ang);
+    c.translate(-x, -b);
+  }
   switch (u) {
     case 'lancier':
       circ(c, x, b, r, TEAM);
@@ -174,6 +180,7 @@ export function drawUnit(c: Ctx, u: UnitId, x: number, y: number, t: number, e: 
       drawShadowTower(c, x, y, t);
       break;
   }
+  c.restore();
 }
 
 export function drawKeep(c: Ctx, x: number, y: number): void {

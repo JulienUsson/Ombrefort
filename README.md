@@ -24,14 +24,15 @@ En combat :
 ## La descente
 
 - **Étages** : 12. Pour conquérir un étage, il faut détruire toutes les tours d'ombre de la rangée du haut. Plus elles sont nombreuses, moins chacune a de PV et de dégâts.
-- **Ombres** : elles surgissent n'importe où dans la moitié haute de l'arène, dans un couloir au hasard, sans interruption tant qu'il reste une tour, en groupes de plus en plus fournis. Un couloir dont toutes les tours sont tombées reçoit des groupes deux fois plus petits. Avec un seul pont, les vagues sont plus légères, puisque toutes les ombres passent au même endroit. Le Gardien (le Colosse) arrive avec la troisième vague aux étages 6 et 12.
+- **Ombres** : elles surgissent n'importe où dans la moitié haute de l'arène, dans un couloir au hasard, sans interruption tant qu'il reste une tour, en groupes de plus en plus fournis. Un couloir dont toutes les tours sont tombées reçoit des groupes deux fois plus petits. Avec un seul pont, les vagues sont plus légères, puisque toutes les ombres passent au même endroit. Passé trois minutes de combat, les vagues grossissent de plus en plus vite.
+- **IA des ombres** : quand vos troupes attaquent une tour, une partie des groupes surgit juste devant elles pour les intercepter ; les autres partent par le couloir que vous défendez le moins. Quand votre mana tombe presque à zéro, le groupe suivant arrive plus tôt. Le Gardien (le Colosse) arrive avec la troisième vague aux étages 6 et 12.
 - **Portes** : après chaque étage, on choisit la suivante parmi deux ou trois.
   - Combat : une carte en récompense.
   - Élite (dès l'étage 3) : un assaut renforcé, une relique puis une carte, souvent rare.
-  - Feu de camp (dès l'étage 2) : réparer le donjon, ou améliorer une carte d'un niveau (jusqu'au niveau 5).
+  - Feu de camp (dès l'étage 2) : réparer le donjon, ou donner 2 exemplaires à une carte.
   - Autel (dès l'étage 3) : retirer une carte, ou sceller un pacte (le donjon perd des PV contre une relique).
 - **Deck** : on part de Lanciers, Archères, Lucioles et Météore. Le deck a 4 places, plus une tous les deux étages, jusqu'à 8. Une carte gagnée quand le deck est plein part en réserve. Entre deux étages, l'écran « Gérer le deck » permet de sortir ou faire entrer une carte, ou d'en échanger deux en touchant l'une puis l'autre. Seul le deck part au combat, et tant qu'il compte quatre cartes, la main n'en tient que trois.
-- **Fusion automatique** : une carte gagnée alors qu'on la possède déjà fusionne aussitôt avec elle et la fait monter d'un niveau (niveau 5 au maximum). Une carte au niveau 5 n'est plus proposée au butin. Chaque niveau donne +20 % de PV et de dégâts à une troupe, +25 % à un sort. Les cartes affichent leur niveau, leurs PV et leurs dégâts (ou l'effet du sort et sa zone).
+- **Exemplaires** : le butin ne donne que des cartes de niveau 1. Une carte gagnée alors qu'on la possède déjà s'ajoute à ses exemplaires : il en faut 2 pour le niveau 2, 4 pour le niveau 3, 7 pour le niveau 4 et 11 pour le niveau 5. Les cartes affichent leurs exemplaires vers le prochain niveau. Une carte au niveau 5 n'est plus proposée au butin. Chaque niveau donne +20 % de PV et de dégâts à une troupe, +25 % à un sort. Les cartes affichent leur niveau, leurs PV et leurs dégâts (ou l'effet du sort et sa zone).
 - **Donjon** : votre seule tour, en bas au centre. Ses PV passent d'un étage à l'autre, et s'il tombe, la descente est perdue.
 - **Sauvegarde** : la partie est enregistrée dans le navigateur entre les étages et pendant les combats.
 

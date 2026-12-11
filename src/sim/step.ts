@@ -1,4 +1,4 @@
-import { MANA_MAX, MANA_SECONDS, PROJECTILE_SPEED, SPAWN_ZONE, TIDE_FLOOR, TIDE_MULT, WAVE_LULL } from '../data/arena';
+import { AI, MANA_MAX, MANA_SECONDS, PROJECTILE_SPEED, RIVER_TOP, SPAWN_ZONE, TIDE_FLOOR, TIDE_MULT, WAVE_LULL } from '../data/arena';
 import { FALLEN_LANE_SHARE, UNITS } from '../data/units';
 import { castSpell, separate, strike, think } from './combat';
 import { rand } from './rng';
@@ -11,19 +11,74 @@ export const TICK = 1 / 60;
 export const manaRate = (s: State): number =>
   (s.mods.regen * (s.floor >= TIDE_FLOOR ? TIDE_MULT : 1)) / MANA_SECONDS;
 
+interface Spot {
+  ln: number;
+  x: number;
+  y: number;
+}
+
+function laneForces(s: State): { push: number[]; guard: number[]; at: Array<{ x: number; y: number; w: number }> } {
+  const push = s.lanes.map(() => 0);
+  const guard = s.lanes.map(() => 0);
+  const at = s.lanes.map(() => ({ x: 0, y: 0, w: 0 }));
+  for (const e of s.ents) {
+    if (e.side !== 'p' || e.hp <= 0 || UNITS[e.u].building || e.ln < 0) continue;
+    if (e.y < RIVER_TOP + 1) {
+      push[e.ln] = (push[e.ln] ?? 0) + e.hp;
+      const a = at[e.ln];
+      if (a) {
+        a.x += e.x * e.hp;
+        a.y += e.y * e.hp;
+        a.w += e.hp;
+      }
+    } else guard[e.ln] = (guard[e.ln] ?? 0) + e.hp;
+  }
+  return { push, guard, at };
+}
+
+function pickSpot(s: State, g: SpawnGroup): Spot {
+  const randomIn = (ln: number, top: number, bottom: number): Spot => {
+    const lane = s.lanes[ln]!;
+    const x = lane.min + SPAWN_ZONE.edge + rand(s) * Math.max(0, lane.max - lane.min - 2 * SPAWN_ZONE.edge);
+    return { ln, x, y: top + rand(s) * Math.max(0, bottom - top) };
+  };
+  const base = s.lanes[g.ln] ? g.ln : 0;
+  if (g.u === 'colosse' || s.lanes.length === 0) return randomIn(base, SPAWN_ZONE.top, SPAWN_ZONE.bottom);
+  const { push, guard, at } = laneForces(s);
+  const hot = push.reduce((b, v, i) => (v > (push[b] ?? 0) ? i : b), 0);
+  const roll = rand(s);
+  const a = at[hot];
+  if ((push[hot] ?? 0) > 0 && a && a.w > 0 && roll < AI.defend) {
+    const lane = s.lanes[hot]!;
+    const cx = a.x / a.w;
+    const cy = a.y / a.w;
+    const y = Math.max(SPAWN_ZONE.top, Math.min(SPAWN_ZONE.bottom, cy - AI.ambush));
+    return { ln: hot, x: Math.max(lane.min + SPAWN_ZONE.edge, Math.min(lane.max - SPAWN_ZONE.edge, cx + (rand(s) - 0.5) * 2)), y };
+  }
+  let weak = base;
+  for (let i = 0; i < s.lanes.length; i++) if ((guard[i] ?? 0) < (guard[weak] ?? 0)) weak = i;
+  return randomIn(weak, SPAWN_ZONE.top, SPAWN_ZONE.bottom);
+}
+
 function spawn(s: State, g: SpawnGroup): void {
-  const ln = s.lanes[g.ln] ? g.ln : 0;
-  const lane = s.lanes[ln];
-  if (!lane) return;
+  if (!s.lanes.length) return;
+  const { ln, x, y } = pickSpot(s, g);
   const guarded = s.ents.some((e) => e.u === 'obelisk' && (e.ln === ln || e.ln < 0) && e.hp > 0);
   const n = guarded || g.u === 'colosse' ? g.n : Math.ceil(g.n * FALLEN_LANE_SHARE);
-  const x = lane.min + SPAWN_ZONE.edge + rand(s) * Math.max(0, lane.max - lane.min - 2 * SPAWN_ZONE.edge);
-  const y = SPAWN_ZONE.top + rand(s) * (SPAWN_ZONE.bottom - SPAWN_ZONE.top);
   s.fx.push({ k: 'puff', x, y, r: 1.2, t: 0, d: 0.6, c: '90,40,130' });
   for (let i = 0; i < n; i++) {
     const e = addEntity(s, g.u, 'e', x + (i - (n - 1) / 2) * 0.8, y + (i % 2) * 0.5);
     e.ln = ln;
   }
+}
+
+function punish(s: State, dt: number): void {
+  s.punish = Math.max(0, (s.punish ?? 0) - dt);
+  const next = s.q[0];
+  if (s.punish > 0 || s.mana >= AI.punishMana || !next || next.t <= s.wt) return;
+  const shift = Math.min(AI.punishPull, next.t - s.wt);
+  for (const g of s.q) g.t -= shift;
+  s.punish = AI.punishCooldown;
 }
 
 export function step(s: State, dt: number): void {
@@ -38,6 +93,7 @@ export function step(s: State, dt: number): void {
   }
   if (s.phase === 'play') {
     s.wt += dt;
+    punish(s, dt);
     while (s.q.length && (s.q[0]?.t ?? Infinity) <= s.wt) {
       const g = s.q.shift();
       if (!g) break;

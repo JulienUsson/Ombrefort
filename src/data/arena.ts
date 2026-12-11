@@ -8,6 +8,7 @@ export const KING_POS = { x: 9, y: 26.5 } as const;
 export const ENEMY_ROW_Y = 4;
 export const SPAWN_ZONE = { top: 2, bottom: RIVER_TOP - 2, edge: 1 } as const;
 export const LANE_EDGE = 0.3;
+export const AI = { defend: 0.3, ambush: 3, punishMana: 2, punishCooldown: 12, punishPull: 4 } as const;
 export const MANA_MAX = 10;
 export const MANA_START = 6;
 export const MANA_SECONDS = 2.6;

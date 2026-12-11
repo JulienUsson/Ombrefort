@@ -67,6 +67,7 @@ export interface CardInst {
   uid: number;
   key: CardId;
   lvl: number;
+  n?: number;
 }
 
 export interface Entity {
@@ -163,6 +164,7 @@ export interface State {
   ruins: Ruin[];
   lanes: Lane[];
   layout: string;
+  punish?: number;
   deck: CardInst[];
   hand: number[];
   cyc: number[];
