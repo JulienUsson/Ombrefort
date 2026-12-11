@@ -1,7 +1,7 @@
-import { BRIDGES, ENEMY_KEEP, MANA_MAX, MANA_SECONDS, PROJECTILE_SPEED, SPAWN_Y, TIDE_FLOOR, TIDE_MULT, WAVE_LULL } from '../data/arena';
-import { UNITS } from '../data/units';
+import { BRIDGES, MANA_MAX, MANA_SECONDS, PROJECTILE_SPEED, SPAWN_Y, TIDE_FLOOR, TIDE_MULT, WAVE_LULL } from '../data/arena';
+import { FALLEN_LANE_SHARE, UNITS } from '../data/units';
 import { castSpell, separate, strike, think } from './combat';
-import { addEntity, isTower, laneOf, riftOpen } from './state';
+import { addEntity, isTower, laneOf } from './state';
 import type { Entity, SpawnGroup, State } from './types';
 import { nextWave, startAssault } from './waves';
 
@@ -11,16 +11,12 @@ export const manaRate = (s: State): number =>
   (s.mods.regen * (s.floor >= TIDE_FLOOR ? TIDE_MULT : 1)) / MANA_SECONDS;
 
 function spawn(s: State, g: SpawnGroup): void {
-  let ln = laneOf(g.x);
-  if (!riftOpen(s, ln)) {
-    if (g.u !== 'colosse') return;
-    ln = riftOpen(s, 1 - ln) ? 1 - ln : ln;
-  }
-  const open = riftOpen(s, ln);
-  const x = open ? (BRIDGES[ln as 0 | 1] ?? g.x) : ENEMY_KEEP.x + (ln ? 2.6 : -2.6);
-  const y = open ? SPAWN_Y : ENEMY_KEEP.y + 1.5;
-  for (let i = 0; i < g.n; i++) {
-    const e = addEntity(s, g.u, 'e', x + (i - (g.n - 1) / 2) * 0.8, y + (i % 2) * 0.5);
+  const ln = laneOf(g.x);
+  const x = BRIDGES[ln as 0 | 1] ?? g.x;
+  const guarded = s.ents.some((e) => e.u === 'obelisk' && e.ln === ln && e.hp > 0);
+  const n = guarded || g.u === 'colosse' ? g.n : Math.ceil(g.n * FALLEN_LANE_SHARE);
+  for (let i = 0; i < n; i++) {
+    const e = addEntity(s, g.u, 'e', x + (i - (n - 1) / 2) * 0.8, SPAWN_Y + (i % 2) * 0.5);
     e.ln = ln;
   }
 }

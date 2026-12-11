@@ -1,7 +1,7 @@
 import { COLS, DEPLOY_MIN_Y, FORMATIONS, ROWS } from '../data/arena';
 import { CARDS } from '../data/cards';
 import { UNITS } from '../data/units';
-import { canAct, cardOf, deployPos, isTower, riftOpen } from '../sim';
+import { canAct, cardOf, deployPos, isTower } from '../sim';
 import type { Entity, Fx, Projectile, State } from '../sim';
 import { drawField } from './field';
 import { GOLD, OUTLINE, SHADOW_EYE } from './palette';
@@ -22,7 +22,7 @@ export interface View {
 export function render(c: Ctx, s: State, view: View, ptr: Pointer | null, clock: number): void {
   c.setTransform(view.scale * view.dpr, 0, 0, view.scale * view.dpr, 0, 0);
   c.clearRect(0, 0, COLS, ROWS);
-  drawField(c, clock, s.ruins, [0, 1].filter((ln) => riftOpen(s, ln)));
+  drawField(c, clock, s.ruins);
   const selUid = s.sel !== null ? s.hand[s.sel] : undefined;
   const selInst = selUid !== undefined ? cardOf(s, selUid) : undefined;
   const sel = selInst ? CARDS[selInst.key] : null;

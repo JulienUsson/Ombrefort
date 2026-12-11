@@ -10,7 +10,6 @@ export {
   isTower,
   laneOf,
   placeEnemy,
-  riftOpen,
   relicMods,
   towerHp,
   towersStanding,

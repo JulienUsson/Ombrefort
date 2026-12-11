@@ -18,7 +18,7 @@ export const UNITS: Record<UnitId, UnitDef> = {
   tower: { hp: 1100, dmg: 60, rng: 7, spd: 0, hit: 0.8, r: 1.3, hitsAir: true, proj: true, building: true },
   king: { hp: 2000, dmg: 80, rng: 7.5, spd: 0, hit: 1, r: 1.6, hitsAir: true, proj: true, building: true },
   obelisk: { hp: 1150, dmg: 42, rng: 6.5, spd: 0, hit: 0.9, r: 1.3, hitsAir: true, proj: true, building: true },
-  coeur: { hp: 1900, dmg: 60, rng: 7, spd: 0, hit: 1, r: 1.6, hitsAir: true, proj: true, building: true },
+  coeur: { hp: 1400, dmg: 60, rng: 7, spd: 0, hit: 1, r: 1.6, hitsAir: true, proj: true, building: true },
 };
 
 export const ENEMY_NAMES: Record<EnemyId, string> = {
@@ -45,6 +45,7 @@ export const ELITE_HP_MULT = 1.15;
 export const WAVE_BASE = 4;
 export const WAVE_PER_FLOOR = 1.8;
 export const WAVE_GROWTH = 0.05;
+export const FALLEN_LANE_SHARE = 0.5;
 export const GROUP_GAP = { base: 3.8, perFloor: 0.15, min: 1.6 } as const;
 export const WAVE_SHAPES: Record<'combat' | 'elite' | 'boss', readonly number[]> = {
   combat: [0.6, 0.8, 1],
