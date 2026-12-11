@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AMPLE_MANA, BRIDGES, DEPLOY_MIN_Y, MANA_MAX, MANA_START, RIVER_BOTTOM, RIVER_TOP } from '../src/data/arena';
+import { AMPLE_MANA, BRIDGES, DEPLOY_MIN_Y, MANA_MAX, MANA_START, RIVER_BOTTOM, RIVER_TOP, WAVE_PAUSE } from '../src/data/arena';
 import { STARTER_DECK } from '../src/data/cards';
 import { UNITS } from '../src/data/units';
 import { TICK, addEntity, advance, playCard, step } from '../src/sim';
@@ -26,11 +26,44 @@ describe('fight', () => {
     expect(new Set([...big.hand, ...big.cyc]).size).toBe(7);
   });
 
-  it.each([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])('lets the towers alone hold the first floor (seed %i)', (seed) => {
-    const s = fight({ seed });
-    runUntilDone(s);
+  it('splits a floor into three waves with a pause between them', () => {
+    const s = fight();
+    expect(s.wave).toBe(1);
+    expect(s.waveCount).toBe(3);
+    expect(s.waves).toHaveLength(2);
+    advance(s, 6);
+    expect(s.phase).toBe('play');
+    s.q = [];
+    s.ents = s.ents.filter((e) => e.side === 'p');
+    step(s, TICK);
+    expect(s.phase).toBe('between');
+    expect(s.wave).toBe(2);
+    expect(s.bt).toBe(WAVE_PAUSE);
+    advance(s, WAVE_PAUSE + 0.1);
+    expect(s.phase).toBe('play');
+    s.waves = [];
+    s.q = [];
+    s.ents = s.ents.filter((e) => e.side === 'p');
+    step(s, TICK);
     expect(s.phase).toBe('won');
-    expect(s.kills).toBeGreaterThan(0);
+  });
+
+  it('makes later waves bigger', () => {
+    const s = fight({ floor: 5 });
+    const size = (q: { n: number }[]) => q.reduce((t, g) => t + g.n, 0);
+    const third = s.waves[1] ?? [];
+    expect(size(third)).toBeGreaterThan(size(s.q));
+  });
+
+  it('needs cards to hold the first floor: the towers alone fall behind', () => {
+    let lost = 0;
+    for (let seed = 1; seed <= 10; seed++) {
+      const s = fight({ seed });
+      runUntilDone(s);
+      const hp = s.ents.filter((e) => e.u === 'tower' || e.u === 'king').reduce((t, e) => t + e.hp, 0);
+      if (s.phase === 'over' || hp < 2 * UNITS.tower.hp + UNITS.king.hp) lost++;
+    }
+    expect(lost).toBe(10);
   });
 
   it('spends mana and cycles the played card to the back of the queue', () => {
@@ -139,13 +172,17 @@ describe('fight', () => {
   });
 
   it('sends the Colosse on boss floors and a heavy enemy with elites', () => {
-    const bosses = (floor: number) => fight({ floor, kind: 'boss' }).q.filter((g) => g.u === 'colosse').length;
+    const bosses = (floor: number) => {
+      const s = fight({ floor, kind: 'boss' });
+      return [s.q, ...s.waves].flat().filter((g) => g.u === 'colosse').length;
+    };
     expect(bosses(6)).toBe(1);
     expect(bosses(12)).toBe(2);
-    expect(fight({ floor: 2, kind: 'combat' }).q.some((g) => g.u === 'colosse')).toBe(false);
+    const plain = fight({ floor: 2, kind: 'combat' });
+    expect([plain.q, ...plain.waves].flat().some((g) => g.u === 'colosse')).toBe(false);
     for (let seed = 1; seed <= 5; seed++) {
-      const q = fight({ seed, floor: 4, kind: 'elite', deck: deckOf(STARTER_DECK) }).q;
-      expect(q.some((g) => g.u === 'brute' || g.u === 'belier')).toBe(true);
+      const s = fight({ seed, floor: 4, kind: 'elite', deck: deckOf(STARTER_DECK) });
+      for (const wave of s.waves) expect(wave.some((g) => g.u === 'brute' || g.u === 'belier')).toBe(true);
     }
   });
 });

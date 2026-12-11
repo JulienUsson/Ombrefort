@@ -1,4 +1,4 @@
-import { MANA_MAX, MANA_SECONDS, PROJECTILE_SPEED, TIDE_FLOOR, TIDE_MULT } from '../data/arena';
+import { MANA_MAX, MANA_SECONDS, PROJECTILE_SPEED, TIDE_FLOOR, TIDE_MULT, WAVE_PAUSE } from '../data/arena';
 import { UNITS } from '../data/units';
 import { castSpell, separate, strike, think } from './combat';
 import { addEntity, isTower } from './state';
@@ -69,6 +69,14 @@ export function step(s: State, dt: number): void {
   }
   s.ents = s.ents.filter((e) => !e.dead);
   if (s.phase === 'play' && !s.q.length && !s.ents.some((e) => e.side === 'e')) {
+    const next = s.waves.shift();
+    if (next) {
+      s.q = next;
+      s.wave++;
+      s.phase = 'between';
+      s.bt = WAVE_PAUSE;
+      return;
+    }
     s.phase = 'won';
     s.fx.push({ k: 'ban', x: 0, y: 0, t: 0, d: 1.6, txt: 'Étage tenu' });
   }

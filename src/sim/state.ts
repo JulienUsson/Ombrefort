@@ -3,7 +3,7 @@ import { MAX_HAND } from '../data/run';
 import { ELITE_HP_MULT, ENEMY_DMG_PER_FLOOR, ENEMY_HP_PER_FLOOR, UNITS } from '../data/units';
 import { normalizeSeed, shuffle } from './rng';
 import type { CardInst, Entity, FightSetup, Mods, RelicId, Side, State, TowerId, UnitId } from './types';
-import { makeWave } from './waves';
+import { makeWaves } from './waves';
 
 export const isTower = (u: UnitId): u is TowerId => u === 'tower' || u === 'king';
 
@@ -51,6 +51,9 @@ export function emptyState(seed: number): State {
     bt: 0,
     wonT: 0,
     q: [],
+    waves: [],
+    wave: 0,
+    waveCount: 0,
     ents: [],
     proj: [],
     fx: [],
@@ -94,7 +97,11 @@ export function createFight(setup: FightSetup): State {
   s.hand = order.slice(0, n);
   s.cyc = order.slice(n);
   placeTowers(s, setup.towers);
-  s.q = makeWave(s);
+  const waves = makeWaves(s);
+  s.q = waves.shift() ?? [];
+  s.waves = waves;
+  s.wave = 1;
+  s.waveCount = waves.length + 1;
   return s;
 }
 

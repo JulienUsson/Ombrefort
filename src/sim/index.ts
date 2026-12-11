@@ -11,7 +11,7 @@ export {
   towerHp,
   towersStanding,
 } from './state';
-export { makeWave, startAssault } from './waves';
+export { makeWaves, startAssault } from './waves';
 export { step, advance, manaRate, TICK } from './step';
 export { playCard, deployPos, canAct } from './play';
 export { titleScene } from './game';

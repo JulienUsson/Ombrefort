@@ -3,6 +3,8 @@ import {
   ALTAR_FROM,
   BOSS_FLOORS,
   CAMP_FROM,
+  DECK_GROWTH_EVERY,
+  MAX_DECK,
   CAMP_REPAIR,
   ELITE_FROM,
   FLOORS,
@@ -13,16 +15,17 @@ import {
 } from '../data/run';
 import { UNITS } from '../data/units';
 import { createFight, normalizeSeed, pickOne, rand, shuffle, towerHp } from '../sim';
-import type { CardId, FightKind, RelicId, State } from '../sim';
+import type { CardId, CardInst, FightKind, RelicId, State } from '../sim';
 import type { RoomKind, Run } from './types';
 
 const FULL_TOWERS = (): Run['towers'] => [UNITS.tower.hp, UNITS.tower.hp, UNITS.king.hp];
 
 export function newRun(seed: number): Run {
   const run: Run = {
-    version: 1,
+    version: 2,
     seed: normalizeSeed(seed),
     floor: 0,
+    cards: [],
     deck: [],
     nextUid: 1,
     relics: [],
@@ -38,8 +41,61 @@ export function newRun(seed: number): Run {
   return run;
 }
 
-export function addCard(run: Run, key: CardId, lvl = 1): void {
-  run.deck.push({ uid: run.nextUid++, key, lvl });
+export const capacityAt = (floor: number): number => Math.min(MAX_DECK, MIN_DECK + Math.floor(floor / DECK_GROWTH_EVERY));
+
+export const deckCapacity = (run: Run): number => capacityAt(currentFloor(run));
+
+export const deckCards = (run: Run): CardInst[] =>
+  run.deck.map((uid) => run.cards.find((c) => c.uid === uid)).filter((c): c is CardInst => c !== undefined);
+
+export const reserveCards = (run: Run): CardInst[] => run.cards.filter((c) => !run.deck.includes(c.uid));
+
+export function addCard(run: Run, key: CardId, lvl = 1): CardInst {
+  const card = { uid: run.nextUid++, key, lvl };
+  run.cards.push(card);
+  if (run.deck.length < deckCapacity(run)) run.deck.push(card.uid);
+  return card;
+}
+
+export function fillDeck(run: Run): void {
+  const spare = reserveCards(run).reverse();
+  while (run.deck.length < deckCapacity(run) && spare.length) {
+    const c = spare.shift();
+    if (c) run.deck.push(c.uid);
+  }
+}
+
+export const canEditDeck = (run: Run): boolean => run.screen !== 'fight' && run.screen !== 'over' && run.screen !== 'victory';
+
+export function toggleDeck(run: Run, uid: number): boolean {
+  if (!canEditDeck(run) || !run.cards.some((c) => c.uid === uid)) return false;
+  if (run.deck.includes(uid)) {
+    if (run.deck.length <= MIN_DECK) return false;
+    run.deck = run.deck.filter((u) => u !== uid);
+    return true;
+  }
+  if (run.deck.length >= deckCapacity(run)) return false;
+  run.deck.push(uid);
+  return true;
+}
+
+export function swapDeck(run: Run, out: number, inn: number): boolean {
+  if (!canEditDeck(run) || !run.deck.includes(out) || run.deck.includes(inn)) return false;
+  if (!run.cards.some((c) => c.uid === inn)) return false;
+  run.deck = run.deck.map((u) => (u === out ? inn : u));
+  return true;
+}
+
+export function tapDeckCard(run: Run, pick: number | null, uid: number): number | null {
+  if (!canEditDeck(run) || !run.cards.some((c) => c.uid === uid) || pick === uid) return null;
+  const inDeck = run.deck.includes(uid);
+  if (pick !== null && run.deck.includes(pick) !== inDeck) {
+    if (inDeck) swapDeck(run, uid, pick);
+    else swapDeck(run, pick, uid);
+    return null;
+  }
+  if (toggleDeck(run, uid)) return null;
+  return inDeck && !reserveCards(run).length ? null : uid;
 }
 
 export const currentFloor = (run: Run): number => Math.min(FLOORS, run.screen === 'map' ? run.floor + 1 : Math.max(1, run.floor));
@@ -82,7 +138,7 @@ export function startFight(run: Run, kind: FightKind): State {
     seed: run.seed + run.floor * 7919,
     floor: run.floor,
     kind,
-    deck: run.deck,
+    deck: deckCards(run),
     relics: run.relics,
     towers: run.towers,
   });
@@ -146,6 +202,7 @@ export function nextFloor(run: Run): void {
   run.room = null;
   run.doors = rollDoors(run, run.floor + 1);
   run.screen = 'map';
+  fillDeck(run);
 }
 
 export function repairTowers(run: Run): void {
@@ -156,20 +213,20 @@ export function repairTowers(run: Run): void {
   nextFloor(run);
 }
 
-export const upgradable = (run: Run) => run.deck.filter((c) => c.lvl < MAX_LEVEL);
+export const upgradable = (run: Run) => run.cards.filter((c) => c.lvl < MAX_LEVEL);
 
 export function openForge(run: Run): void {
   if (run.screen === 'camp' && upgradable(run).length) run.screen = 'forge';
 }
 
 export function upgradeCard(run: Run, uid: number): void {
-  const card = run.deck.find((c) => c.uid === uid);
+  const card = run.cards.find((c) => c.uid === uid);
   if (run.screen !== 'forge' || !card || card.lvl >= MAX_LEVEL) return;
   card.lvl++;
   nextFloor(run);
 }
 
-export const canPurge = (run: Run): boolean => run.deck.length > MIN_DECK;
+export const canPurge = (run: Run): boolean => run.cards.length > MIN_DECK;
 
 export function openPurge(run: Run): void {
   if (run.screen === 'altar' && canPurge(run)) run.screen = 'purge';
@@ -177,9 +234,10 @@ export function openPurge(run: Run): void {
 
 export function purgeCard(run: Run, uid: number): void {
   if (run.screen !== 'purge' || !canPurge(run)) return;
-  const before = run.deck.length;
-  run.deck = run.deck.filter((c) => c.uid !== uid);
-  if (run.deck.length < before) nextFloor(run);
+  if (!run.cards.some((c) => c.uid === uid)) return;
+  run.cards = run.cards.filter((c) => c.uid !== uid);
+  run.deck = run.deck.filter((u) => u !== uid);
+  nextFloor(run);
 }
 
 export const pactCost = (): number => Math.round(UNITS.king.hp * PACT_COST);

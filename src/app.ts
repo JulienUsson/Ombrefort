@@ -14,6 +14,7 @@ import {
   sealPact,
   startFight,
   takeCard,
+  tapDeckCard,
   takeRelic,
   upgradeCard,
 } from './run/run';
@@ -43,6 +44,7 @@ export type Action =
   | 'pause'
   | 'resume'
   | 'abandon'
+  | 'toggle'
   | 'call';
 
 export class App {
@@ -53,6 +55,7 @@ export class App {
   deckOpen = false;
   version = 0;
   saved: Save | null = loadSave();
+  pick: number | null = null;
   best = bestFloor();
   private sinceSave = 0;
 
@@ -120,6 +123,7 @@ export class App {
         if (!run) return;
         this.pauseFight();
         this.deckOpen = true;
+        this.pick = null;
         this.touch();
         return;
       case 'close':
@@ -185,6 +189,9 @@ export class App {
         break;
       case 'back':
         backTo(run);
+        break;
+      case 'toggle':
+        this.pick = tapDeckCard(run, this.pick, Number(arg));
         break;
       default:
         break;

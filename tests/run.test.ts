@@ -3,6 +3,9 @@ import { CARDS, MAX_LEVEL, STARTER_DECK } from '../src/data/cards';
 import { BOSS_FLOORS, FLOORS, MIN_DECK } from '../src/data/run';
 import { UNITS } from '../src/data/units';
 import {
+  addCard,
+  deckCapacity,
+  deckCards,
   endFight,
   enterRoom,
   newRun,
@@ -16,8 +19,11 @@ import {
   sealPact,
   takeCard,
   takeRelic,
+  tapDeckCard,
+  toggleDeck,
   upgradeCard,
 } from '../src/run/run';
+import { migrate } from '../src/run/save';
 import type { Run } from '../src/run/types';
 import { type State, TICK, canAct, cardOf, playCard, rand, step } from '../src/sim';
 
@@ -36,7 +42,8 @@ function enter(run: Run, room: Run['doors'][number]): State | null {
 describe('run', () => {
   it('starts with the four starter cards and a single fight', () => {
     const run = newRun(1);
-    expect(run.deck.map((c) => c.key)).toEqual([...STARTER_DECK]);
+    expect(run.cards.map((c) => c.key)).toEqual([...STARTER_DECK]);
+    expect(run.deck).toHaveLength(4);
     expect(run.floor).toBe(0);
     expect(run.doors).toEqual(['combat']);
   });
@@ -52,8 +59,9 @@ describe('run', () => {
     const pick = run.reward?.cards[0];
     if (!pick) throw new Error('no card');
     takeCard(run, pick);
+    expect(run.cards).toHaveLength(5);
+    expect(run.cards.at(-1)?.key).toBe(pick);
     expect(run.deck).toHaveLength(5);
-    expect(run.deck.at(-1)?.key).toBe(pick);
     expect(run.screen).toBe('map');
     expect(run.doors).toContain('combat');
   });
@@ -62,7 +70,7 @@ describe('run', () => {
     const run = newRun(3);
     winFight(run, enterRoom(run, 0));
     takeCard(run, null);
-    expect(run.deck).toHaveLength(4);
+    expect(run.cards).toHaveLength(4);
     expect(run.screen).toBe('map');
   });
 
@@ -88,13 +96,13 @@ describe('run', () => {
     winFight(run, enter(run, 'elite'));
     expect(run.reward?.relics).toHaveLength(3);
     takeCard(run, run.reward?.cards[0] ?? null);
-    expect(run.deck).toHaveLength(4);
+    expect(run.cards).toHaveLength(4);
     const relic = run.reward?.relics[0] ?? null;
     takeRelic(run, relic);
     expect(run.relics).toEqual([relic]);
     expect(run.screen).toBe('reward');
     takeCard(run, run.reward?.cards[0] ?? null);
-    expect(run.deck).toHaveLength(5);
+    expect(run.cards).toHaveLength(5);
   });
 
   it('builds doors that always include a fight and follow the unlock floors', () => {
@@ -126,7 +134,7 @@ describe('run', () => {
 
   it('upgrades a card at the forge up to the max level', () => {
     const run = newRun(8);
-    const card = run.deck[0];
+    const card = run.cards[0];
     if (!card) throw new Error('no card');
     for (let lvl = 1; lvl < MAX_LEVEL; lvl++) {
       enter(run, 'camp');
@@ -146,11 +154,13 @@ describe('run', () => {
     enter(run, 'altar');
     openPurge(run);
     expect(run.screen).toBe('altar');
-    run.deck.push({ uid: 99, key: 'golem', lvl: 1 });
+    const extra = addCard(run, 'golem');
     openPurge(run);
     expect(run.screen).toBe('purge');
-    purgeCard(run, 99);
+    purgeCard(run, run.cards[0]?.uid ?? 0);
+    expect(run.cards).toHaveLength(MIN_DECK);
     expect(run.deck).toHaveLength(MIN_DECK);
+    expect(run.deck).toContain(extra.uid);
     expect(run.screen).toBe('map');
   });
 
@@ -180,6 +190,93 @@ describe('run', () => {
     fight.phase = 'over';
     endFight(lost, fight);
     expect(lost.screen).toBe('over');
+  });
+
+  it('grows the deck capacity every two floors up to eight', () => {
+    const run = newRun(30);
+    const caps = [0, 1, 2, 3, 5, 7, 11].map((floor) => {
+      run.floor = floor;
+      return deckCapacity(run);
+    });
+    expect(caps).toEqual([4, 5, 5, 6, 7, 8, 8]);
+    run.floor = 3;
+    run.screen = 'reward';
+    expect(deckCapacity(run)).toBe(5);
+  });
+
+  it('sends rewards to the reserve once the deck is full and fills new slots later', () => {
+    const run = newRun(31);
+    const spare = addCard(run, 'golem');
+    expect(run.deck).not.toContain(spare.uid);
+    run.floor = 1;
+    nextFloor(run);
+    expect(run.deck).toContain(spare.uid);
+    expect(run.deck).toHaveLength(5);
+  });
+
+  it('lets the player swap cards between deck and reserve within the limits', () => {
+    const run = newRun(32);
+    const golem = addCard(run, 'golem');
+    const first = run.deck[0] ?? 0;
+    expect(toggleDeck(run, golem.uid)).toBe(false);
+    expect(toggleDeck(run, first)).toBe(false);
+    run.floor = 1;
+    expect(toggleDeck(run, golem.uid)).toBe(true);
+    expect(toggleDeck(run, first)).toBe(true);
+    expect(run.deck).toHaveLength(4);
+    expect(run.deck).toContain(golem.uid);
+    const fight = enter(run, 'combat');
+    expect(fight?.deck.map((c) => c.uid).sort()).toEqual([...run.deck].sort());
+    expect(toggleDeck(run, first)).toBe(false);
+  });
+
+  it('swaps a reserve card into a full deck in two taps', () => {
+    const run = newRun(35);
+    const golem = addCard(run, 'golem');
+    const out = run.deck[2] ?? 0;
+    let pick = tapDeckCard(run, null, golem.uid);
+    expect(pick).toBe(golem.uid);
+    expect(tapDeckCard(run, pick, golem.uid)).toBeNull();
+    pick = tapDeckCard(run, null, out);
+    expect(pick).toBe(out);
+    pick = tapDeckCard(run, pick, golem.uid);
+    expect(pick).toBeNull();
+    expect(run.deck).toHaveLength(4);
+    expect(run.deck[2]).toBe(golem.uid);
+    expect(run.deck).not.toContain(out);
+  });
+
+  it('moves cards directly when there is room or spare cards', () => {
+    const run = newRun(36);
+    run.floor = 4;
+    const before = [...run.deck];
+    expect(tapDeckCard(run, null, run.deck[0] ?? 0)).toBeNull();
+    expect(run.deck).toEqual(before);
+    run.floor = 2;
+    const golem = addCard(run, 'golem');
+    expect(run.deck).toContain(golem.uid);
+    expect(tapDeckCard(run, null, golem.uid)).toBeNull();
+    expect(run.deck).not.toContain(golem.uid);
+  });
+
+  it('only sends the deck into fights', () => {
+    const run = newRun(33);
+    addCard(run, 'golem');
+    const fight = enter(run, 'combat');
+    expect(fight?.deck).toEqual(deckCards(run));
+    expect(fight?.deck.some((c) => c.key === 'golem')).toBe(false);
+  });
+
+  it('migrates version 1 saves', () => {
+    const v1 = newRun(34) as unknown as Record<string, unknown>;
+    const cards = [...(v1.cards as unknown[]), { uid: 9, key: 'golem', lvl: 2 }];
+    const old: Record<string, unknown> = { ...v1, version: 1, deck: cards, floor: 1, screen: 'fight' };
+    delete old.cards;
+    const save = migrate({ run: old as never, fight: {} as never });
+    expect(save?.run.version).toBe(2);
+    expect(save?.run.cards).toHaveLength(5);
+    expect(save?.run.deck).toHaveLength(4);
+    expect(save?.fight).toBeNull();
   });
 
   it('saves as plain JSON', () => {

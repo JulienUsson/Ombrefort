@@ -3,6 +3,8 @@ import type { RoomKind } from '../run/types';
 export const FLOORS = 12;
 export const BOSS_FLOORS: readonly number[] = [6, 12];
 export const MIN_DECK = 4;
+export const MAX_DECK = 8;
+export const DECK_GROWTH_EVERY = 2;
 export const MAX_HAND = 4;
 export const REWARD_CHOICES = 3;
 export const RARE_CHANCE: Record<'combat' | 'elite' | 'boss', number> = { combat: 0.25, elite: 0.6, boss: 0.6 };

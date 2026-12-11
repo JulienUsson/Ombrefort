@@ -1,6 +1,6 @@
 # Ombrefort
 
-Roguelike de tower defense en temps réel, joué avec des cartes. Vous descendez les douze étages d'un donjon envahi par les ombres. Vous partez avec quatre cartes, votre deck grandit à chaque étage, et vos tours gardent leurs blessures d'un combat à l'autre jusqu'au Gardien du douzième étage.
+Roguelike de tower defense en temps réel, joué avec des cartes. Vous descendez les douze étages d'un donjon envahi par les ombres. Vous partez avec quatre cartes, votre collection grandit à chaque étage et vous choisissez celles qui partent au combat, et vos tours gardent leurs blessures d'un combat à l'autre jusqu'au Gardien du douzième étage.
 
 Le jeu est une PWA : sur téléphone, on l'installe depuis le navigateur et il fonctionne hors ligne.
 
@@ -21,13 +21,13 @@ En combat :
 
 ## La descente
 
-- **Étages** : 12. Le Gardien (le Colosse) garde les étages 6 et 12.
+- **Étages** : 12. Chaque combat compte trois vagues, de plus en plus fournies, avec une courte pause entre elles. Le Gardien (le Colosse) garde les étages 6 et 12 et arrive avec la dernière vague.
 - **Portes** : après chaque étage, on choisit la suivante parmi deux ou trois.
   - Combat : une carte en récompense.
   - Élite (dès l'étage 3) : un assaut renforcé, une relique puis une carte, souvent rare.
   - Feu de camp (dès l'étage 2) : réparer les tours, ou améliorer une carte jusqu'au niveau 3.
   - Autel (dès l'étage 3) : retirer une carte, ou sceller un pacte (le donjon perd des PV contre une relique).
-- **Deck** : on part de Lanciers, Archères, Lucioles et Météore. Tant que le deck compte quatre cartes, la main n'en tient que trois.
+- **Deck** : on part de Lanciers, Archères, Lucioles et Météore. Le deck a 4 places, plus une tous les deux étages, jusqu'à 8. Une carte gagnée quand le deck est plein part en réserve. Entre deux étages, l'écran « Gérer le deck » permet de sortir ou faire entrer une carte, ou d'en échanger deux en touchant l'une puis l'autre. Seul le deck part au combat, et tant qu'il compte quatre cartes, la main n'en tient que trois.
 - **Tours** : leurs PV passent d'un étage à l'autre. Une tour détruite reste en ruine jusqu'au prochain feu de camp. Si le donjon tombe, la descente est perdue.
 - **Sauvegarde** : la partie est enregistrée dans le navigateur entre les étages et pendant les combats.
 
@@ -75,6 +75,7 @@ Le workflow `Pages` publie `dist/` sur GitHub Pages à chaque push sur `main`. I
 
 - [x] PWA installable et jouable hors ligne
 - [x] Descente roguelike : étages, deck qui grandit, reliques, feu de camp, autel
+- [x] Combats en trois vagues, gestion du deck et de la réserve
 - [ ] Équilibrage : simulateur de parties automatiques en ligne de commande
 - [ ] Son et musique
 - [ ] Progression entre les descentes (déblocage de cartes)
