@@ -52,7 +52,16 @@ export const deckCards = (run: Run): CardInst[] =>
 
 export const reserveCards = (run: Run): CardInst[] => run.cards.filter((c) => !run.deck.includes(c.uid));
 
+export const fusedLevel = (have: number, add: number): number => Math.min(MAX_LEVEL, Math.max(have, add) + 1);
+
+export const maxedCard = (run: Run, key: CardId): boolean => run.cards.some((c) => c.key === key && c.lvl >= MAX_LEVEL);
+
 export function addCard(run: Run, key: CardId, lvl = 1): CardInst {
+  const owned = run.cards.find((c) => c.key === key);
+  if (owned) {
+    owned.lvl = fusedLevel(owned.lvl, lvl);
+    return owned;
+  }
   const card = { uid: run.nextUid++, key, lvl };
   run.cards.push(card);
   if (run.deck.length < deckCapacity(run)) run.deck.push(card.uid);
@@ -100,46 +109,27 @@ export function tapDeckCard(run: Run, pick: number | null, uid: number): number 
   return inDeck && !reserveCards(run).length ? null : uid;
 }
 
-export interface Fusion {
-  key: CardId;
-  keep: number;
-  lose: number;
-  from: [number, number];
-  to: number;
-}
-
-export function fusions(run: Run): Fusion[] {
-  if (run.cards.length <= MIN_DECK) return [];
-  const out: Fusion[] = [];
+export function mergeDuplicates(run: Run): void {
   for (const key of new Set(run.cards.map((c) => c.key))) {
     const copies = run.cards.filter((c) => c.key === key).sort((a, b) => b.lvl - a.lvl || Number(run.deck.includes(b.uid)) - Number(run.deck.includes(a.uid)));
-    const keep = copies.find((c) => c.lvl < MAX_LEVEL);
-    const lose = [...copies].reverse().find((c) => c !== keep);
-    if (!keep || !lose) continue;
-    out.push({ key, keep: keep.uid, lose: lose.uid, from: [keep.lvl, lose.lvl], to: Math.min(MAX_LEVEL, Math.max(keep.lvl, lose.lvl) + 1) });
-  }
-  return out;
-}
-
-export function fuseCards(run: Run, key: CardId): boolean {
-  const f = fusions(run).find((x) => x.key === key);
-  if (!canEditDeck(run) || !f) return false;
-  const keep = run.cards.find((c) => c.uid === f.keep);
-  const lose = run.cards.find((c) => c.uid === f.lose);
-  if (!keep || !lose) return false;
-  keep.lvl = f.to;
-  if (lose.item) {
-    if (keep.item) run.items.push(lose.item);
-    else keep.item = lose.item;
-  }
-  const slot = run.deck.indexOf(lose.uid);
-  run.cards = run.cards.filter((c) => c.uid !== lose.uid);
-  if (slot >= 0) {
-    if (run.deck.includes(keep.uid)) run.deck.splice(slot, 1);
-    else run.deck[slot] = keep.uid;
+    const [keep, ...rest] = copies;
+    if (!keep) continue;
+    for (const lose of rest) {
+      if (run.cards.length <= MIN_DECK) return;
+      keep.lvl = fusedLevel(keep.lvl, lose.lvl);
+      if (lose.item) {
+        if (keep.item) run.items.push(lose.item);
+        else keep.item = lose.item;
+      }
+      const slot = run.deck.indexOf(lose.uid);
+      run.cards = run.cards.filter((c) => c.uid !== lose.uid);
+      if (slot >= 0) {
+        if (run.deck.includes(keep.uid)) run.deck.splice(slot, 1);
+        else run.deck[slot] = keep.uid;
+      }
+    }
   }
   fillDeck(run);
-  return true;
 }
 
 export const currentFloor = (run: Run): number => Math.min(FLOORS, run.screen === 'map' ? run.floor + 1 : Math.max(1, run.floor));
@@ -189,12 +179,16 @@ export function startFight(run: Run, kind: FightKind): State {
 }
 
 export function rollCards(run: Run, rareChance: number): CardId[] {
-  const commons = CARD_IDS.filter((k) => CARDS[k].rarity === 'common');
-  const rares = CARD_IDS.filter((k) => CARDS[k].rarity === 'rare');
+  const open = CARD_IDS.filter((k) => !maxedCard(run, k));
+  const commons = open.filter((k) => CARDS[k].rarity === 'common');
+  const rares = open.filter((k) => CARDS[k].rarity === 'rare');
   const out: CardId[] = [];
-  while (out.length < REWARD_CHOICES) {
-    const k = pickOne(run, rand(run) < rareChance ? rares : commons);
-    if (!out.includes(k)) out.push(k);
+  while (out.length < Math.min(REWARD_CHOICES, open.length)) {
+    const rare = rand(run) < rareChance;
+    const pool = (rare && rares.length) || !commons.length ? rares : commons;
+    const left = pool.filter((k) => !out.includes(k));
+    const k = pickOne(run, left.length ? left : open.filter((x) => !out.includes(x)));
+    out.push(k);
   }
   return out;
 }

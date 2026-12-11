@@ -11,8 +11,8 @@ import {
   currentFloor,
   capacityAt,
   deckCapacity,
+  fusedLevel,
   deckCards,
-  fusions,
   pactCost,
   reserveCards,
   upgradable,
@@ -130,9 +130,13 @@ function reward(run: Run, icons: Icons): string {
       .join('');
     return `<h3 id="ovt">Butin</h3><p>Choisissez un objet. Vous pourrez l'équiper sur une troupe depuis la carte du donjon.</p><div class="opts">${opts}</div><div class="acts"><button class="link" data-act="item" data-arg="">Passer</button></div>`;
   }
-  const owned = (k: CardId) => run.cards.filter((c) => c.key === k).length;
   const cards = r.cards
-    .map((k) => tile(icons, k, 1, `data-act="card" data-arg="${k}"`, owned(k) ? `<span class="tag">Déjà ${owned(k) > 1 ? `${owned(k)} exemplaires` : 'dans la collection'} : fusion possible</span>` : ''))
+    .map((k) => {
+      const owned = run.cards.find((c) => c.key === k);
+      if (!owned) return tile(icons, k, 1, `data-act="card" data-arg="${k}"`);
+      const to = fusedLevel(owned.lvl, 1);
+      return tile(icons, k, to, `data-act="card" data-arg="${k}"`, `<span class="tag">Fusion : votre carte passe niv. ${owned.lvl} → ${to}</span>`);
+    })
     .join('');
   return `<h3 id="ovt">Étage conquis</h3><p>${run.deck.length < capacityAt(run.floor + 1) ? 'Choisissez une carte : elle rejoint directement votre deck.' : 'Choisissez une carte : votre deck est plein, elle part en réserve.'}</p><div class="tiles">${cards}</div><div class="acts"><button class="link" data-act="card" data-arg="">Passer</button></div>`;
 }
@@ -154,18 +158,6 @@ function altar(run: Run): string {
 const purge = (run: Run, icons: Icons): string =>
   `<h3 id="ovt">Retirer une carte</h3><p>Elle quitte votre collection pour le reste de la descente.</p>${deckTiles(icons, run.cards, 'purge', inReserve(run))}<div class="acts"><button class="link" data-act="back">Retour</button></div>`;
 
-function fuseBlock(run: Run, edit: boolean): string {
-  const list = fusions(run);
-  if (!list.length) return '';
-  const opts = list
-    .map(
-      (f) =>
-        `<button class="opt" data-act="fuse" data-arg="${f.key}"${edit ? '' : ' disabled'}><b>Fusionner : ${h(CARDS[f.key].name)}</b><span>Niv. ${f.from[0]} + niv. ${f.from[1]} → une seule carte niv. ${f.to}.</span></button>`,
-    )
-    .join('');
-  return `<h4>Fusions</h4><div class="opts">${opts}</div>`;
-}
-
 function deck(run: Run, icons: Icons, pick: number | null): string {
   const edit = canEditDeck(run);
   const cap = deckCapacity(run);
@@ -186,7 +178,7 @@ function deck(run: Run, icons: Icons, pick: number | null): string {
   const spareTiles = spare.length
     ? deckTiles(icons, spare, act, undefined, false, pick)
     : '<p class="note">Aucune carte en réserve.</p>';
-  return `<h3 id="ovt">Votre deck</h3><p>${lead}</p>${relicChips(run)}<h4>Deck ${active.length} / ${cap}</h4>${deckTiles(icons, active, act, undefined, locked, pick)}<h4>Réserve</h4>${spareTiles}${fuseBlock(run, edit)}<p class="note">Au moins ${MIN_DECK} cartes. Le deck gagne une place tous les ${DECK_GROWTH_EVERY} étages, jusqu'à ${MAX_DECK}.</p><div class="acts"><button class="btn" data-act="close">Fermer</button></div>`;
+  return `<h3 id="ovt">Votre deck</h3><p>${lead}</p>${relicChips(run)}<h4>Deck ${active.length} / ${cap}</h4>${deckTiles(icons, active, act, undefined, locked, pick)}<h4>Réserve</h4>${spareTiles}<p class="note">Au moins ${MIN_DECK} cartes. Le deck gagne une place tous les ${DECK_GROWTH_EVERY} étages, jusqu'à ${MAX_DECK}.</p><div class="acts"><button class="btn" data-act="close">Fermer</button></div>`;
 }
 
 function equip(run: Run, icons: Icons, pick: ItemId | null): string {

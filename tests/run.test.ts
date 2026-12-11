@@ -4,8 +4,8 @@ import { BOSS_FLOORS, FLOORS, MIN_DECK } from '../src/data/run';
 import { UNITS } from '../src/data/units';
 import {
   addCard,
-  fuseCards,
-  fusions,
+  mergeDuplicates,
+  rollCards,
   deckCapacity,
   deckCards,
   endFight,
@@ -115,7 +115,9 @@ describe('run', () => {
     takeItem(run, item);
     expect(run.items).toEqual([...STARTER_ITEMS, item]);
     expect(run.screen).toBe('reward');
-    takeCard(run, run.reward?.cards[0] ?? null);
+    const fresh = run.reward?.cards.find((k) => !run.cards.some((c) => c.key === k)) ?? null;
+    expect(fresh).not.toBeNull();
+    takeCard(run, fresh);
     expect(run.cards).toHaveLength(5);
   });
 
@@ -340,53 +342,56 @@ describe('run', () => {
     expect(save?.fight).toBeNull();
   });
 
-  it('fuses two copies of a card into one card a level higher', () => {
+  it('fuses a card won twice into the copy already owned', () => {
     const run = newRun(40);
     run.floor = 1;
+    const first = run.cards.find((c) => c.key === 'lance');
     const twin = addCard(run, 'lance');
-    const first = run.cards.find((c) => c.key === 'lance' && c.uid !== twin.uid);
-    if (!first) throw new Error('no lancers');
-    expect(fusions(run).map((f) => f.key)).toEqual(['lance']);
-    expect(fuseCards(run, 'lance')).toBe(true);
-    const lancers = run.cards.filter((c) => c.key === 'lance');
-    expect(lancers).toHaveLength(1);
-    expect(lancers[0]?.lvl).toBe(2);
+    expect(twin).toBe(first);
+    expect(twin.lvl).toBe(2);
+    expect(run.cards.filter((c) => c.key === 'lance')).toHaveLength(1);
     expect(run.cards).toHaveLength(4);
-    expect(run.deck).toHaveLength(4);
-    expect(run.deck).toContain(lancers[0]?.uid);
-    expect(fusions(run)).toEqual([]);
+    expect(addCard(run, 'lance', 3).lvl).toBe(4);
+    expect(addCard(run, 'lance', 4).lvl).toBe(MAX_LEVEL);
+    expect(addCard(run, 'lance').lvl).toBe(MAX_LEVEL);
   });
 
-  it('keeps the deck slot and the items of fused cards', () => {
-    const run = newRun(41);
-    const reserve = addCard(run, 'lance', 3);
-    const inDeck = run.cards.find((c) => c.key === 'lance' && c.uid !== reserve.uid);
-    if (!inDeck) throw new Error('no lancers');
-    expect(run.deck).not.toContain(reserve.uid);
-    equipItem(run, inDeck.uid, 'siege');
-    equipItem(run, reserve.uid, 'garde');
-    fuseCards(run, 'lance');
-    const left = run.cards.filter((c) => c.key === 'lance');
-    expect(left.map((c) => c.uid)).toEqual([reserve.uid]);
-    expect(left[0]?.lvl).toBe(4);
-    expect(run.deck).toContain(reserve.uid);
-    expect(left[0]?.item).toBe('garde');
-    expect(run.items).toEqual(['siege']);
-  });
-
-  it('refuses fusions at max level, in fights or below the minimum deck', () => {
+  it('never offers a card already at max level', () => {
     const run = newRun(42);
     addCard(run, 'golem', MAX_LEVEL);
-    addCard(run, 'golem', MAX_LEVEL);
-    expect(fusions(run).some((f) => f.key === 'golem')).toBe(false);
-    addCard(run, 'mage');
-    addCard(run, 'mage');
-    run.screen = 'fight';
-    expect(fuseCards(run, 'mage')).toBe(false);
+    for (let i = 0; i < 60; i++) expect(rollCards(run, 0.6)).not.toContain('golem');
+    for (const c of run.cards) c.lvl = MAX_LEVEL;
+    for (let i = 0; i < 20; i++) {
+      const roll = rollCards(run, 0.6);
+      expect(new Set(roll).size).toBe(roll.length);
+      expect(roll.some((k) => run.cards.some((c) => c.key === k))).toBe(false);
+    }
+  });
+
+  it('merges duplicates of older saves, keeping the deck slot and the items', () => {
+    const run = newRun(41);
+    const inDeck = run.cards.find((c) => c.key === 'lance');
+    if (!inDeck) throw new Error('no lancers');
+    const reserve = { uid: run.nextUid++, key: 'lance' as const, lvl: 3, item: 'garde' as const };
+    run.cards.push(reserve);
+    inDeck.item = 'siege';
+    run.items = [];
+    const save = migrate({ run, fight: null });
+    const left = save?.run.cards.filter((c) => c.key === 'lance') ?? [];
+    expect(left.map((c) => c.uid)).toEqual([reserve.uid]);
+    expect(left[0]?.lvl).toBe(4);
+    expect(save?.run.deck).toContain(reserve.uid);
+    expect(save?.run.deck).toHaveLength(4);
+    expect(left[0]?.item).toBe('garde');
+    expect(save?.run.items).toEqual(['siege']);
+  });
+
+  it('keeps the minimum collection size when merging', () => {
     const small = newRun(43);
     small.cards = small.cards.slice(0, 3);
     small.cards.push({ ...small.cards[0]!, uid: 99 });
-    expect(fusions(small)).toEqual([]);
+    mergeDuplicates(small);
+    expect(small.cards).toHaveLength(4);
   });
 
   it('saves as plain JSON', () => {
