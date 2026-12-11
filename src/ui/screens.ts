@@ -107,7 +107,7 @@ function reward(run: Run, icons: Icons): string {
     return `<h3 id="ovt">Butin</h3><p>Choisissez une relique. Elle vous suit jusqu'à la fin de la descente.</p><div class="opts">${opts}</div><div class="acts"><button class="link" data-act="relic" data-arg="">Passer</button></div>`;
   }
   const cards = r.cards.map((k) => tile(icons, k, 1, `data-act="card" data-arg="${k}"`)).join('');
-  return `<h3 id="ovt">Étage tenu</h3><p>${run.deck.length < capacityAt(run.floor + 1) ? 'Choisissez une carte : elle rejoint directement votre deck.' : 'Choisissez une carte : votre deck est plein, elle part en réserve.'}</p><div class="tiles">${cards}</div><div class="acts"><button class="link" data-act="card" data-arg="">Passer</button></div>`;
+  return `<h3 id="ovt">Étage conquis</h3><p>${run.deck.length < capacityAt(run.floor + 1) ? 'Choisissez une carte : elle rejoint directement votre deck.' : 'Choisissez une carte : votre deck est plein, elle part en réserve.'}</p><div class="tiles">${cards}</div><div class="acts"><button class="link" data-act="card" data-arg="">Passer</button></div>`;
 }
 
 function camp(run: Run): string {

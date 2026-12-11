@@ -10,7 +10,7 @@ export interface Reward {
 }
 
 export interface Run {
-  version: 2;
+  version: 3;
   seed: number;
   floor: number;
   cards: CardInst[];

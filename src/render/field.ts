@@ -1,24 +1,27 @@
-import { BRIDGES, COLS, KING_POS, RIVER_BOTTOM, RIVER_TOP, ROWS, SIDE_TOWERS } from '../data/arena';
+import { BRIDGES, COLS, ENEMY_KEEP, ENEMY_TOWERS, KING_POS, RIVER_BOTTOM, RIVER_TOP, ROWS, SIDE_TOWERS, SPAWN_Y } from '../data/arena';
 import type { Ruin } from '../sim/types';
 import { SHADOW_EYE } from './palette';
 import { type Ctx, circ, ell, line } from './shapes';
 
-export function drawField(c: Ctx, clock: number, ruins: readonly Ruin[]): void {
+export function drawField(c: Ctx, clock: number, ruins: readonly Ruin[], rifts: readonly number[]): void {
   c.fillStyle = '#6db54c';
   c.fillRect(0, 0, COLS, ROWS);
   c.fillStyle = 'rgba(255,255,255,.06)';
   for (let y = 0; y < ROWS; y++) for (let x = y % 2; x < COLS; x += 2) c.fillRect(x, y, 1, 1);
   const [left, right] = SIDE_TOWERS;
   c.fillStyle = 'rgba(214,190,128,.35)';
-  for (const bx of BRIDGES) c.fillRect(bx - 0.7, 0, 1.4, left.y);
+  const [eLeft, eRight] = ENEMY_TOWERS;
+  for (const bx of BRIDGES) c.fillRect(bx - 0.7, eLeft.y, 1.4, left.y - eLeft.y);
   c.fillRect(left.x, left.y - 0.5, right.x - left.x, 0.9);
   c.fillRect(KING_POS.x - 0.7, left.y, 1.4, KING_POS.y - left.y - 0.8);
+  c.fillRect(eLeft.x, eLeft.y - 0.4, eRight.x - eLeft.x, 0.9);
+  c.fillRect(ENEMY_KEEP.x - 0.7, ENEMY_KEEP.y + 0.8, 1.4, eLeft.y - ENEMY_KEEP.y - 0.8);
   const fog = c.createLinearGradient(0, 0, 0, RIVER_TOP);
   fog.addColorStop(0, 'rgba(30,14,48,.6)');
   fog.addColorStop(1, 'rgba(30,14,48,0)');
   c.fillStyle = fog;
   c.fillRect(0, 0, COLS, RIVER_TOP);
-  for (const bx of BRIDGES) drawRift(c, bx, 0.9, clock);
+  for (const ln of rifts) drawRift(c, BRIDGES[ln as 0 | 1] ?? 0, SPAWN_Y + 0.3, clock);
   c.fillStyle = '#2e7a45';
   c.fillRect(0, RIVER_TOP - 0.15, COLS, RIVER_BOTTOM - RIVER_TOP + 0.3);
   const water = c.createLinearGradient(0, RIVER_TOP, 0, RIVER_BOTTOM);

@@ -22,7 +22,7 @@ const FULL_TOWERS = (): Run['towers'] => [UNITS.tower.hp, UNITS.tower.hp, UNITS.
 
 export function newRun(seed: number): Run {
   const run: Run = {
-    version: 2,
+    version: 3,
     seed: normalizeSeed(seed),
     floor: 0,
     cards: [],

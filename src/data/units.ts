@@ -17,6 +17,8 @@ export const UNITS: Record<UnitId, UnitDef> = {
   colosse: { hp: 4200, dmg: 260, rng: 1.3, spd: 0.55, hit: 2, r: 1.15, splash: 1.2 },
   tower: { hp: 1100, dmg: 60, rng: 7, spd: 0, hit: 0.8, r: 1.3, hitsAir: true, proj: true, building: true },
   king: { hp: 2000, dmg: 80, rng: 7.5, spd: 0, hit: 1, r: 1.6, hitsAir: true, proj: true, building: true },
+  obelisk: { hp: 1150, dmg: 42, rng: 6.5, spd: 0, hit: 0.9, r: 1.3, hitsAir: true, proj: true, building: true },
+  coeur: { hp: 1900, dmg: 60, rng: 7, spd: 0, hit: 1, r: 1.6, hitsAir: true, proj: true, building: true },
 };
 
 export const ENEMY_NAMES: Record<EnemyId, string> = {
@@ -37,12 +39,14 @@ export const GROUPS: Record<GroupEnemyId, { n: number; cost: number; from: numbe
 };
 
 export const ENEMY_HP_PER_FLOOR = 0.1;
+export const STRUCTURE_HP_PER_FLOOR = 0.06;
 export const ENEMY_DMG_PER_FLOOR = 0.04;
 export const ELITE_HP_MULT = 1.15;
 export const WAVE_BASE = 4;
-export const WAVE_PER_FLOOR = 2.2;
+export const WAVE_PER_FLOOR = 1.8;
+export const WAVE_GROWTH = 0.08;
 export const WAVE_SHAPES: Record<'combat' | 'elite' | 'boss', readonly number[]> = {
-  combat: [0.8, 1, 1.3],
-  elite: [1.1, 1.3, 1.6],
-  boss: [0.8, 1, 0.6],
+  combat: [0.6, 0.8, 1],
+  elite: [0.8, 1, 1.2],
+  boss: [0.6, 0.8, 0.5],
 };

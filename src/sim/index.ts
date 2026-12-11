@@ -6,12 +6,16 @@ export {
   emptyState,
   enemiesAlive,
   handSize,
+  isKeep,
   isTower,
+  laneOf,
+  placeEnemy,
+  riftOpen,
   relicMods,
   towerHp,
   towersStanding,
 } from './state';
-export { makeWaves, startAssault } from './waves';
+export { makeWaves, nextWave, startAssault } from './waves';
 export { step, advance, manaRate, TICK } from './step';
 export { playCard, deployPos, canAct } from './play';
 export { titleScene } from './game';

@@ -2,7 +2,7 @@ export type Side = 'p' | 'e';
 export type TroopId = 'lancier' | 'archere' | 'golem' | 'mage' | 'luciole' | 'baliste' | 'bombardier' | 'faucon';
 export type EnemyId = 'rodeur' | 'chauve' | 'cracheur' | 'brute' | 'belier' | 'colosse';
 export type GroupEnemyId = Exclude<EnemyId, 'colosse'>;
-export type TowerId = 'tower' | 'king';
+export type TowerId = 'tower' | 'king' | 'obelisk' | 'coeur';
 export type UnitId = TroopId | EnemyId | TowerId;
 export type CardId =
   | 'lance'
@@ -73,6 +73,7 @@ export interface Entity {
   id: number;
   u: UnitId;
   side: Side;
+  ln: number;
   x: number;
   y: number;
   hp: number;
@@ -151,7 +152,6 @@ export interface State {
   q: SpawnGroup[];
   waves: SpawnGroup[][];
   wave: number;
-  waveCount: number;
   ents: Entity[];
   proj: Projectile[];
   fx: Fx[];

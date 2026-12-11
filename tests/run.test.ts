@@ -273,7 +273,7 @@ describe('run', () => {
     const old: Record<string, unknown> = { ...v1, version: 1, deck: cards, floor: 1, screen: 'fight' };
     delete old.cards;
     const save = migrate({ run: old as never, fight: {} as never });
-    expect(save?.run.version).toBe(2);
+    expect(save?.run.version).toBe(3);
     expect(save?.run.cards).toHaveLength(5);
     expect(save?.run.deck).toHaveLength(4);
     expect(save?.fight).toBeNull();
@@ -293,7 +293,7 @@ describe('run', () => {
         if (run.screen === 'map') {
           const fight = enterRoom(run, 0);
           if (fight) {
-            for (let i = 0; i < 300 / TICK && (fight.phase === 'play' || fight.phase === 'between'); i++) {
+            for (let i = 0; i < 900 / TICK && (fight.phase === 'play' || fight.phase === 'between'); i++) {
               step(fight, TICK);
               if (i % 30 || !canAct(fight)) continue;
               const slot = Math.floor(rand(fight) * fight.hand.length);

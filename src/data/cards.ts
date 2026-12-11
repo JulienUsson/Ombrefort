@@ -57,6 +57,8 @@ export const CARDS: Record<CardId, Card> = {
   },
 };
 
+export const TOWER_SPELL_MULT = 0.35;
+
 export const CARD_IDS = Object.keys(CARDS) as CardId[];
 
 export const STARTER_DECK: readonly CardId[] = ['lance', 'arch', 'lucio', 'meteor'];

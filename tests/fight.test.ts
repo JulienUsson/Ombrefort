@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { AMPLE_MANA, BRIDGES, DEPLOY_MIN_Y, MANA_MAX, MANA_START, RIVER_BOTTOM, RIVER_TOP, WAVE_PAUSE } from '../src/data/arena';
-import { STARTER_DECK } from '../src/data/cards';
+import { AMPLE_MANA, BRIDGES, DEPLOY_MIN_Y, LANES, MANA_MAX, MANA_START, RIVER_BOTTOM, RIVER_TOP, WAVE_INTERVAL, WAVE_PAUSE } from '../src/data/arena';
+import { CARDS, STARTER_DECK, TOWER_SPELL_MULT } from '../src/data/cards';
 import { UNITS } from '../src/data/units';
-import { TICK, addEntity, advance, playCard, step } from '../src/sim';
+import { TICK, addEntity, advance, isTower, nextWave, playCard, step } from '../src/sim';
+import { pickTarget } from '../src/sim/combat';
 import { deckOf, fight, inHand, runUntilDone, startPlay } from './helpers';
 
 describe('fight', () => {
@@ -26,44 +27,144 @@ describe('fight', () => {
     expect(new Set([...big.hand, ...big.cyc]).size).toBe(7);
   });
 
-  it('splits a floor into three waves with a pause between them', () => {
+  it('sends the next wave after a pause once the field is clear', () => {
     const s = fight();
     expect(s.wave).toBe(1);
-    expect(s.waveCount).toBe(3);
     expect(s.waves).toHaveLength(2);
     advance(s, 6);
     expect(s.phase).toBe('play');
     s.q = [];
-    s.ents = s.ents.filter((e) => e.side === 'p');
+    s.ents = s.ents.filter((e) => e.side === 'p' || isTower(e.u));
     step(s, TICK);
     expect(s.phase).toBe('between');
     expect(s.wave).toBe(2);
     expect(s.bt).toBe(WAVE_PAUSE);
     advance(s, WAVE_PAUSE + 0.1);
     expect(s.phase).toBe('play');
-    s.waves = [];
-    s.q = [];
-    s.ents = s.ents.filter((e) => e.side === 'p');
-    step(s, TICK);
-    expect(s.phase).toBe('won');
   });
 
-  it('makes later waves bigger', () => {
+  it('sends the next wave on a timer while enemies remain', () => {
+    const s = startPlay(fight());
+    addEntity(s, 'brute', 'e', 3.5, 9);
+    s.wt = WAVE_INTERVAL - 0.01;
+    step(s, TICK);
+    step(s, TICK);
+    expect(s.wave).toBe(2);
+    expect(s.phase).toBe('play');
+  });
+
+  it('keeps sending bigger waves until the enemy heart falls', () => {
     const s = fight({ floor: 5 });
     const size = (q: { n: number }[]) => q.reduce((t, g) => t + g.n, 0);
-    const third = s.waves[1] ?? [];
-    expect(size(third)).toBeGreaterThan(size(s.q));
+    const first = size(s.q);
+    s.waves = [];
+    s.wave = 6;
+    expect(size(nextWave(s))).toBeGreaterThan(first);
   });
 
-  it('needs cards to hold the first floor: the towers alone fall behind', () => {
-    let lost = 0;
-    for (let seed = 1; seed <= 10; seed++) {
+  it('cannot win without troops: the towers never take the enemy heart', () => {
+    for (let seed = 1; seed <= 5; seed++) {
       const s = fight({ seed });
-      runUntilDone(s);
-      const hp = s.ents.filter((e) => e.u === 'tower' || e.u === 'king').reduce((t, e) => t + e.hp, 0);
-      if (s.phase === 'over' || hp < 2 * UNITS.tower.hp + UNITS.king.hp) lost++;
+      runUntilDone(s, 200);
+      expect(s.phase).not.toBe('won');
+      expect(s.ents.find((e) => e.u === 'coeur')?.hp).toBe(s.ents.find((e) => e.u === 'coeur')?.max);
     }
-    expect(lost).toBe(10);
+  });
+
+  it('wins the floor when the enemy heart falls and clears the shadows', () => {
+    const s = startPlay(fight());
+    addEntity(s, 'rodeur', 'e', 3.5, 12);
+    const heart = s.ents.find((e) => e.u === 'coeur');
+    if (!heart) throw new Error('no heart');
+    heart.hp = 0;
+    step(s, TICK);
+    expect(s.phase).toBe('won');
+    expect(s.ents.some((e) => e.side === 'e')).toBe(false);
+    expect(s.kills).toBe(0);
+  });
+
+  it('closes the rift of a fallen obelisk', () => {
+    const s = startPlay(fight());
+    const left = s.ents.find((e) => e.u === 'obelisk' && e.ln === 0);
+    if (!left) throw new Error('no obelisk');
+    left.hp = 0;
+    step(s, TICK);
+    s.phase = 'play';
+    s.q = [
+      { t: 0, u: 'rodeur', n: 3, x: BRIDGES[0] },
+      { t: 0, u: 'rodeur', n: 3, x: BRIDGES[1] },
+      { t: 0, u: 'colosse', n: 1, x: BRIDGES[0] },
+    ];
+    step(s, TICK);
+    const foes = s.ents.filter((e) => e.side === 'e' && !isTower(e.u));
+    expect(foes.filter((e) => e.u === 'rodeur').every((e) => e.ln === 1)).toBe(true);
+    expect(foes.filter((e) => e.u === 'rodeur')).toHaveLength(3);
+    expect(foes.find((e) => e.u === 'colosse')?.ln).toBe(1);
+  });
+
+  it('sends troops up their lane to attack the enemy obelisk', () => {
+    const s = startPlay(fight());
+    inHand(s, 'golem');
+    s.mana = MANA_MAX;
+    playCard(s, 0, BRIDGES[0], 20);
+    const obelisk = s.ents.find((e) => e.u === 'obelisk' && e.ln === 0);
+    if (!obelisk) throw new Error('no obelisk');
+    s.q = [];
+    for (let i = 0; i < 30 / TICK && obelisk.hp === obelisk.max; i++) {
+      s.wt = 0;
+      step(s, TICK);
+    }
+    expect(obelisk.hp).toBeLessThan(obelisk.max);
+    expect(s.ents.find((e) => e.u === 'obelisk' && e.ln === 1)?.hp).toBe(obelisk.max);
+  });
+
+  it('ignores enemies in the other lane', () => {
+    const s = startPlay(fight());
+    const lancer = addEntity(s, 'lancier', 'p', LANES[0].max, 20);
+    addEntity(s, 'rodeur', 'e', LANES[1].min, 20);
+    expect(lancer.ln).toBe(0);
+    expect(pickTarget(s, lancer)?.u).not.toBe('rodeur');
+  });
+
+  it('keeps every unit inside its lane for a whole fight', () => {
+    const s = fight({ seed: 9, floor: 4, deck: deckOf(['lance', 'golem', 'lucio', 'faucon', 'bomb', 'arch']) });
+    let n = 0;
+    for (let i = 0; i < 150 / TICK && (s.phase === 'play' || s.phase === 'between'); i++) {
+      if (i % 90 === 0) {
+        s.mana = MANA_MAX;
+        playCard(s, i % 4, i % 180 ? 6.5 : 11.5, 18 + (i % 7));
+      }
+      step(s, TICK);
+      for (const e of s.ents) {
+        if (UNITS[e.u].spd === 0 || e.ln < 0) continue;
+        const lane = LANES[e.ln as 0 | 1];
+        expect(e.x).toBeGreaterThanOrEqual(lane.min - 1e-9);
+        expect(e.x).toBeLessThanOrEqual(lane.max + 1e-9);
+        n++;
+      }
+    }
+    expect(n).toBeGreaterThan(1000);
+  });
+
+  it('snaps a troop dropped between the lanes into the nearest lane', () => {
+    const s = fight();
+    inHand(s, 'golem');
+    s.mana = MANA_MAX;
+    playCard(s, 0, 8.6, 20);
+    const golem = s.ents.find((e) => e.u === 'golem');
+    expect(golem?.ln).toBe(0);
+    expect(golem?.x).toBeLessThanOrEqual(LANES[0].max);
+  });
+
+  it('hits enemy towers with spells for reduced damage', () => {
+    const s = startPlay(fight());
+    const obelisk = s.ents.find((e) => e.u === 'obelisk');
+    if (!obelisk) throw new Error('no obelisk');
+    inHand(s, 'meteor');
+    s.mana = MANA_MAX;
+    playCard(s, 0, obelisk.x, obelisk.y);
+    advance(s, 1);
+    expect(obelisk.max - obelisk.hp).toBeCloseTo(CARDS.meteor.kind === 'spell' ? CARDS.meteor.amount * TOWER_SPELL_MULT : 0, 0);
   });
 
   it('spends mana and cycles the played card to the back of the queue', () => {
