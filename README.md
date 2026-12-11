@@ -27,9 +27,10 @@ En combat :
 - **Portes** : après chaque étage, on choisit la suivante parmi deux ou trois.
   - Combat : une carte en récompense.
   - Élite (dès l'étage 3) : un assaut renforcé, une relique puis une carte, souvent rare.
-  - Feu de camp (dès l'étage 2) : réparer les tours, ou améliorer une carte jusqu'au niveau 3.
+  - Feu de camp (dès l'étage 2) : réparer les tours, ou améliorer une carte d'un niveau (jusqu'au niveau 5).
   - Autel (dès l'étage 3) : retirer une carte, ou sceller un pacte (le donjon perd des PV contre une relique).
 - **Deck** : on part de Lanciers, Archères, Lucioles et Météore. Le deck a 4 places, plus une tous les deux étages, jusqu'à 8. Une carte gagnée quand le deck est plein part en réserve. Entre deux étages, l'écran « Gérer le deck » permet de sortir ou faire entrer une carte, ou d'en échanger deux en touchant l'une puis l'autre. Seul le deck part au combat, et tant qu'il compte quatre cartes, la main n'en tient que trois.
+- **Fusion** : deux exemplaires d'une même carte se fusionnent en une seule, d'un niveau au-dessus du meilleur des deux (niveau 5 au maximum), depuis « Gérer le deck ». La carte garde sa place dans le deck et son objet. Chaque niveau donne +20 % de PV et de dégâts à une troupe, +25 % à un sort. Les cartes affichent leur niveau, leurs PV et leurs dégâts (ou l'effet du sort et sa zone).
 - **Objets** : un objet s'équipe sur une carte de troupe et change ses priorités. On en a deux au départ, et les élites et le Gardien en proposent d'autres. On les équipe entre deux étages, depuis « Équiper les troupes » sur la carte du donjon.
   - Bannière de siège : ignore les ombres et fonce sur les tours ennemies.
   - Cor de garde : reste de son côté de la rivière, défend, puis revient à son poste.
@@ -86,6 +87,7 @@ Le workflow `Pages` publie `dist/` sur GitHub Pages à chaque push sur `main`. I
 - [x] Gestion du deck et de la réserve
 - [x] Combats offensifs : détruire le Cœur d'ombre, deux couloirs séparés
 - [x] Objets à équiper pour régler les priorités des troupes
+- [x] Fusion des cartes en double, stats affichées sur les cartes
 - [ ] Équilibrage : simulateur de parties automatiques en ligne de commande
 - [ ] Son et musique
 - [ ] Progression entre les descentes (déblocage de cartes)

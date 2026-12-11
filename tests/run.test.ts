@@ -4,6 +4,8 @@ import { BOSS_FLOORS, FLOORS, MIN_DECK } from '../src/data/run';
 import { UNITS } from '../src/data/units';
 import {
   addCard,
+  fuseCards,
+  fusions,
   deckCapacity,
   deckCards,
   endFight,
@@ -336,6 +338,55 @@ describe('run', () => {
     expect(save?.run.cards).toHaveLength(5);
     expect(save?.run.deck).toHaveLength(4);
     expect(save?.fight).toBeNull();
+  });
+
+  it('fuses two copies of a card into one card a level higher', () => {
+    const run = newRun(40);
+    run.floor = 1;
+    const twin = addCard(run, 'lance');
+    const first = run.cards.find((c) => c.key === 'lance' && c.uid !== twin.uid);
+    if (!first) throw new Error('no lancers');
+    expect(fusions(run).map((f) => f.key)).toEqual(['lance']);
+    expect(fuseCards(run, 'lance')).toBe(true);
+    const lancers = run.cards.filter((c) => c.key === 'lance');
+    expect(lancers).toHaveLength(1);
+    expect(lancers[0]?.lvl).toBe(2);
+    expect(run.cards).toHaveLength(4);
+    expect(run.deck).toHaveLength(4);
+    expect(run.deck).toContain(lancers[0]?.uid);
+    expect(fusions(run)).toEqual([]);
+  });
+
+  it('keeps the deck slot and the items of fused cards', () => {
+    const run = newRun(41);
+    const reserve = addCard(run, 'lance', 3);
+    const inDeck = run.cards.find((c) => c.key === 'lance' && c.uid !== reserve.uid);
+    if (!inDeck) throw new Error('no lancers');
+    expect(run.deck).not.toContain(reserve.uid);
+    equipItem(run, inDeck.uid, 'siege');
+    equipItem(run, reserve.uid, 'garde');
+    fuseCards(run, 'lance');
+    const left = run.cards.filter((c) => c.key === 'lance');
+    expect(left.map((c) => c.uid)).toEqual([reserve.uid]);
+    expect(left[0]?.lvl).toBe(4);
+    expect(run.deck).toContain(reserve.uid);
+    expect(left[0]?.item).toBe('garde');
+    expect(run.items).toEqual(['siege']);
+  });
+
+  it('refuses fusions at max level, in fights or below the minimum deck', () => {
+    const run = newRun(42);
+    addCard(run, 'golem', MAX_LEVEL);
+    addCard(run, 'golem', MAX_LEVEL);
+    expect(fusions(run).some((f) => f.key === 'golem')).toBe(false);
+    addCard(run, 'mage');
+    addCard(run, 'mage');
+    run.screen = 'fight';
+    expect(fuseCards(run, 'mage')).toBe(false);
+    const small = newRun(43);
+    small.cards = small.cards.slice(0, 3);
+    small.cards.push({ ...small.cards[0]!, uid: 99 });
+    expect(fusions(small)).toEqual([]);
   });
 
   it('saves as plain JSON', () => {
