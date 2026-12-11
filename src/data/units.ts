@@ -45,6 +45,7 @@ export const WAVE_PER_FLOOR = 1.8;
 export const LANE_BUDGET: Record<number, number> = { 1: 0.35, 2: 1, 3: 1 };
 export const TOWER_COUNT_HP: Record<number, number> = { 2: 1, 3: 0.7, 4: 0.55 };
 export const WAVE_GROWTH = 0.05;
+export const OVERTIME = { from: 180, perMinute: 0.35 } as const;
 export const FALLEN_LANE_SHARE = 0.5;
 export const GROUP_GAP = { base: 3.8, perFloor: 0.15, min: 1.6 } as const;
 export const WAVE_SHAPES: Record<'combat' | 'elite' | 'boss', readonly number[]> = {

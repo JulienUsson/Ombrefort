@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { AMPLE_MANA, DEPLOY_MIN_Y, MANA_MAX, MANA_START, RIVER_BOTTOM, RIVER_TOP, SPAWN_ZONE, WAVE_LULL } from '../src/data/arena';
+import { AI, AMPLE_MANA, DEPLOY_MIN_Y, MANA_MAX, MANA_START, RIVER_BOTTOM, RIVER_TOP, SPAWN_ZONE, WAVE_LULL } from '../src/data/arena';
 import { LAYOUTS } from '../src/data/layouts';
 import { CARDS, STARTER_DECK, TOWER_SPELL_MULT } from '../src/data/cards';
-import { UNITS } from '../src/data/units';
+import { OVERTIME, UNITS } from '../src/data/units';
 import { TICK, addEntity, advance, isTower, nextWave, playCard, step } from '../src/sim';
 import { pickTarget } from '../src/sim/combat';
 import { deckOf, fight, inHand, runUntilDone, startPlay } from './helpers';
@@ -118,6 +118,66 @@ describe('fight', () => {
       s.ents = s.ents.filter((e) => e.u !== 'colosse');
     }
     expect(spots.size).toBeGreaterThan(15);
+  });
+
+  it('intercepts a push with shadows spawned in front of the attacking troops', () => {
+    let ambushes = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      const s = startPlay(fight({ seed, layout: 3 }));
+      const golem = addEntity(s, 'golem', 'p', 15, 9);
+      s.q = [{ t: 0, u: 'rodeur', n: 1, ln: 0 }];
+      step(s, TICK);
+      const foe = s.ents.find((e) => e.u === 'rodeur');
+      if (!foe) throw new Error('no spawn');
+      if (foe.ln === golem.ln && foe.y < golem.y && golem.y - foe.y <= AI.ambush + 1 && Math.abs(foe.x - golem.x) <= 1.5) ambushes++;
+    }
+    expect(ambushes).toBeGreaterThan(2);
+    expect(ambushes).toBeLessThan(15);
+  });
+
+  it('sends the other shadows down the lane the player defends least', () => {
+    const s = startPlay(fight({ seed: 3, layout: 3 }));
+    addEntity(s, 'golem', 'p', 3, 20);
+    addEntity(s, 'golem', 'p', 15, 20);
+    for (let i = 0; i < 10; i++) {
+      s.q = [{ t: 0, u: 'rodeur', n: 1, ln: 0 }];
+      s.wt = 0;
+      step(s, TICK);
+    }
+    const foes = s.ents.filter((e) => e.u === 'rodeur');
+    expect(foes).toHaveLength(10);
+    expect(foes.every((e) => e.ln === 1)).toBe(true);
+  });
+
+  it('punishes an empty mana bar by pulling the next group forward, then waits', () => {
+    const s = startPlay(fight());
+    s.q = [{ t: 9, u: 'rodeur', n: 1, ln: 0 }, { t: 12, u: 'rodeur', n: 1, ln: 1 }];
+    s.wt = 0;
+    s.mana = 0.5;
+    step(s, TICK);
+    expect(s.q[0]?.t).toBeCloseTo(9 - AI.punishPull, 5);
+    expect(s.q[1]?.t).toBeCloseTo(12 - AI.punishPull, 5);
+    s.mana = 0.5;
+    step(s, TICK);
+    expect(s.q[0]?.t).toBeCloseTo(9 - AI.punishPull, 5);
+    const calm = startPlay(fight());
+    calm.q = [{ t: 9, u: 'rodeur', n: 1, ln: 0 }];
+    calm.wt = 0;
+    calm.mana = AI.punishMana + 1;
+    step(calm, TICK);
+    expect(calm.q[0]?.t).toBe(9);
+  });
+
+  it('grows the waves faster once a fight drags on', () => {
+    const size = (q: { n: number }[]) => q.reduce((t, g) => t + g.n, 0);
+    const early = fight({ seed: 4, floor: 3 });
+    early.waves = [];
+    early.wave = 5;
+    const late = fight({ seed: 4, floor: 3 });
+    late.waves = [];
+    late.wave = 5;
+    late.time = OVERTIME.from + 240;
+    expect(size(nextWave(late))).toBeGreaterThan(size(nextWave(early)) * 1.5);
   });
 
   it('sends the troops of a cleared lane to the nearest lane with towers left', () => {

@@ -5,6 +5,8 @@ import { LAYOUTS } from '../src/data/layouts';
 import { UNITS } from '../src/data/units';
 import {
   addCard,
+  copiesFor,
+  levelOf,
   mergeDuplicates,
   rollCards,
   deckCapacity,
@@ -153,17 +155,20 @@ describe('run', () => {
     expect(run.keep).toBe(UNITS.king.hp);
   });
 
-  it('upgrades a card at the forge up to the max level', () => {
+  it('gives two copies at the forge, up to the max level', () => {
     const run = newRun(8);
     const card = run.cards[0];
     if (!card) throw new Error('no card');
-    for (let lvl = 1; lvl < MAX_LEVEL; lvl++) {
+    const levels: number[] = [];
+    for (let i = 0; i < 5; i++) {
       enter(run, 'camp');
       openForge(run);
       expect(run.screen).toBe('forge');
       upgradeCard(run, card.uid);
+      levels.push(card.lvl);
     }
-    expect(card.lvl).toBe(MAX_LEVEL);
+    expect(levels).toEqual([2, 3, 4, 4, MAX_LEVEL]);
+    expect(card.n).toBe(copiesFor(MAX_LEVEL));
     enter(run, 'camp');
     openForge(run);
     upgradeCard(run, card.uid);
@@ -294,7 +299,7 @@ describe('run', () => {
     const old: Record<string, unknown> = { ...v1, version: 1, deck: cards, floor: 1, screen: 'fight' };
     delete old.cards;
     const save = migrate({ run: old as never, fight: {} as never });
-    expect(save?.run.version).toBe(6);
+    expect(save?.run.version).toBe(7);
     expect(save?.run.cards).toHaveLength(5);
     expect(save?.run.deck).toHaveLength(4);
     expect(save?.fight).toBeNull();
@@ -305,7 +310,7 @@ describe('run', () => {
     const cards = (run.cards as Record<string, unknown>[]).map((c, i) => (i === 0 ? { ...c, item: 'siege' } : c));
     const fight = { phase: 'play' } as never;
     const save = migrate({ run: { ...run, version: 4, towers: [null, 800, 1500], cards, items: ['garde'], reward: { relics: [], items: ['chasse'], cards: ['golem'] } }, fight });
-    expect(save?.run.version).toBe(6);
+    expect(save?.run.version).toBe(7);
     expect(save?.run).not.toHaveProperty('items');
     expect(save?.run.cards.some((c) => 'item' in c)).toBe(false);
     expect(save?.run.reward).toEqual({ relics: [], cards: ['golem'] });
@@ -323,9 +328,15 @@ describe('run', () => {
     expect(twin.lvl).toBe(2);
     expect(run.cards.filter((c) => c.key === 'lance')).toHaveLength(1);
     expect(run.cards).toHaveLength(4);
-    expect(addCard(run, 'lance', 3).lvl).toBe(4);
-    expect(addCard(run, 'lance', 4).lvl).toBe(MAX_LEVEL);
-    expect(addCard(run, 'lance').lvl).toBe(MAX_LEVEL);
+    const levels = [twin.lvl];
+    for (let n = 3; n <= 12; n++) levels.push(addCard(run, 'lance').lvl);
+    expect(levels).toEqual([2, 2, 3, 3, 3, 4, 4, 4, 4, 5, 5]);
+    expect(twin.n).toBe(copiesFor(MAX_LEVEL));
+  });
+
+  it('needs 2, 4, 7 and 11 copies for levels 2 to 5', () => {
+    expect([1, 2, 3, 4, 5].map(copiesFor)).toEqual([1, 2, 4, 7, 11]);
+    expect([1, 2, 3, 4, 6, 7, 10, 11, 20].map(levelOf)).toEqual([1, 2, 2, 3, 3, 4, 4, 5, 5]);
   });
 
   it('never offers a card already at max level', () => {
@@ -347,7 +358,8 @@ describe('run', () => {
     const save = migrate({ run, fight: null });
     const left = save?.run.cards.filter((c) => c.key === 'lance') ?? [];
     expect(left.map((c) => c.uid)).toEqual([reserve.uid]);
-    expect(left[0]?.lvl).toBe(4);
+    expect(left[0]?.lvl).toBe(3);
+    expect(left[0]?.n).toBe(5);
     expect(save?.run.deck).toContain(reserve.uid);
     expect(save?.run.deck).toHaveLength(4);
   });

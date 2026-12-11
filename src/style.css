@@ -77,6 +77,7 @@ button.tile[data-picked]{outline:4px solid var(--mana);outline-offset:2px;transf
 .tile b{font:17px/1.1 "Lilita One",sans-serif;color:var(--cink)}
 .tile small{font-size:13px;opacity:.8}
 .tile .lvl{font:800 11px/1 Nunito,sans-serif;color:#7a5a32;text-transform:uppercase;letter-spacing:.04em}
+.tile .prog{font:700 11px/1.2 Nunito,sans-serif;color:#5a6b5a}
 .tile .sts{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;margin-top:2px}
 .tile .st{background:#e3e9df;border-radius:6px;padding:2px 6px;font:800 12px/1.2 Nunito,sans-serif;color:var(--cink)}
 .tile .st i{font-style:normal;font-weight:700;opacity:.65;margin-right:2px}
