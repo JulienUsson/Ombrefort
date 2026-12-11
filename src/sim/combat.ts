@@ -143,7 +143,8 @@ export function think(s: State, e: Entity, dt: number, byId: Map<number, Entity>
   e.cd -= dt;
   e.rt -= dt;
   let t = byId.get(e.tid) ?? null;
-  if (!t || t.hp <= 0 || (e.rt <= 0 && gap(e, t) > d.rng)) {
+  const locked = !!t && t.hp > 0 && e.lk === t.id;
+  if (!locked && (!t || t.hp <= 0 || (e.rt <= 0 && gap(e, t) > d.rng))) {
     t = pickTarget(s, e);
     if (!t && followTowers(s, e)) t = pickTarget(s, e);
     e.rt = 0.3;
@@ -151,6 +152,7 @@ export function think(s: State, e: Entity, dt: number, byId: Map<number, Entity>
   }
   if (!t) return;
   if (gap(e, t) <= d.rng) {
+    if (UNITS[t.u].building) e.lk = t.id;
     if (e.cd > 0) return;
     e.cd = d.hit;
     e.atk = 0.18;

@@ -232,6 +232,33 @@ describe('fight', () => {
     expect(s.ents.find((e) => e.u === 'obelisk' && e.ln === 1)?.hp).toBe(obelisk.max);
   });
 
+  it('keeps a unit on the building it started hitting, even when shadows come close', () => {
+    const s = startPlay(fight());
+    const tower = s.ents.find((e) => e.u === 'obelisk' && e.ln === 0);
+    if (!tower) throw new Error('no tower');
+    const lancer = addEntity(s, 'lancier', 'p', tower.x, tower.y + 2.2);
+    for (let i = 0; i < 1 / TICK; i++) {
+      s.wt = 0;
+      s.q = [];
+      step(s, TICK);
+    }
+    expect(lancer.tid).toBe(tower.id);
+    expect(tower.hp).toBeLessThan(tower.max);
+    const foe = addEntity(s, 'rodeur', 'e', lancer.x + 0.8, lancer.y + 0.3);
+    for (let i = 0; i < 2 / TICK; i++) {
+      s.wt = 0;
+      s.q = [];
+      foe.hp = foe.max;
+      step(s, TICK);
+      expect(lancer.tid).toBe(tower.id);
+    }
+    const fresh = addEntity(s, 'lancier', 'p', tower.x + 0.5, tower.y + 6);
+    addEntity(s, 'rodeur', 'e', fresh.x, fresh.y - 1.2);
+    s.wt = 0;
+    step(s, TICK);
+    expect(UNITS[s.ents.find((e) => e.id === fresh.tid)?.u ?? 'obelisk'].building).toBeFalsy();
+  });
+
   it('ignores enemies in the other lane', () => {
     const s = startPlay(fight());
     const lancer = addEntity(s, 'lancier', 'p', lane(0).max - 1, 20);

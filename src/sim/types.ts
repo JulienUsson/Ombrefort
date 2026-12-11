@@ -86,6 +86,7 @@ export interface Entity {
   frz: number;
   fl: number;
   atk: number;
+  lk?: number;
   dead?: boolean;
 }
 
