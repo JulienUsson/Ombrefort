@@ -107,6 +107,7 @@ export function bindInput(app: App, canvas: HTMLCanvasElement, install: () => vo
   });
 
   el('#pauseB').addEventListener('click', () => app.do('pause'));
+  el('#speedB').addEventListener('click', () => app.toggleSpeed());
   el('#deckB').addEventListener('click', () => app.do(app.deckOpen ? 'close' : 'deck'));
   el('#ovs').addEventListener('click', (ev) => {
     const b = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-act]');

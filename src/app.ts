@@ -1,4 +1,4 @@
-import { WON_PAUSE } from './data/arena';
+import { GAME_SPEEDS, WON_PAUSE } from './data/arena';
 import type { Pointer } from './render/draw';
 import {
   backTo,
@@ -21,7 +21,7 @@ import {
 } from './run/run';
 import { buyCard, buyHeal, buyRelic, resolveEvent } from './run/rooms';
 import { type Claim, claimRun } from './run/meta';
-import { type Save, bestFloor, clearSave, loadProfile, loadSave, recordFloor, writeProfile, writeSave } from './run/save';
+import { type Save, bestFloor, clearSave, loadFast, loadProfile, loadSave, recordFloor, writeFast, writeProfile, writeSave } from './run/save';
 import type { Run } from './run/types';
 import { type CardId, type RelicId, type State, step, titleScene } from './sim';
 
@@ -68,10 +68,21 @@ export class App {
   pick: number | null = null;
   best = bestFloor();
   profile = loadProfile();
+  fast = loadFast();
   asc = this.profile.ascension;
   claim: Claim | null = null;
   private claimed: Run | null = null;
   private sinceSave = 0;
+
+  get speed(): number {
+    return GAME_SPEEDS[this.fast ? 1 : 0]!;
+  }
+
+  toggleSpeed(): void {
+    this.fast = !this.fast;
+    writeFast(this.fast);
+    this.touch();
+  }
 
   get inFight(): boolean {
     return this.run?.screen === 'fight' && this.fight !== null;

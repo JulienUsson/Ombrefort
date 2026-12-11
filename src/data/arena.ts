@@ -13,6 +13,7 @@ export const MANA_MAX = 10;
 export const MANA_START = 6;
 export const MANA_SECONDS = 2.6;
 export const TIDE_MULT = 1.5;
+export const GAME_SPEEDS = [1.3, 2.2];
 export const ASSAULT_DELAY = 5;
 export const WAVE_LULL = 10;
 export const AMPLE_MANA = 2;
