@@ -14,7 +14,6 @@ import {
   sealPact,
   startFight,
   equipItem,
-  fuseCards,
   takeCard,
   takeItem,
   tapDeckCard,
@@ -52,8 +51,7 @@ export type Action =
   | 'equip'
   | 'item-pick'
   | 'equip-card'
-  | 'item'
-  | 'fuse';
+  | 'item';
 
 export class App {
   run: Run | null = null;
@@ -217,8 +215,6 @@ export class App {
       case 'item':
         takeItem(run, (arg || null) as ItemId | null);
         break;
-      case 'fuse':
-        if (fuseCards(run, arg as CardId)) this.pick = null;
         break;
       case 'item-pick':
         this.itemPick = this.itemPick === arg ? null : (arg as ItemId);

@@ -1,5 +1,5 @@
 import { STARTER_ITEMS } from '../data/items';
-import { deckCapacity } from './run';
+import { deckCapacity, mergeDuplicates } from './run';
 import type { CardInst, ItemId, State } from '../sim';
 import type { Reward, Run } from './types';
 
@@ -37,6 +37,12 @@ const withItems = (run: RunV3 | Omit<RunV1, 'deck'>): Pick<Run, 'version' | 'ite
 });
 
 export function migrate(data: { run: Run | RunV3 | RunV1; fight: State | null }): Save | null {
+  const save = upgrade(data);
+  if (save) mergeDuplicates(save.run);
+  return save;
+}
+
+function upgrade(data: { run: Run | RunV3 | RunV1; fight: State | null }): Save | null {
   const run = data.run;
   if (run?.version === 4) return Array.isArray(run.cards) && Array.isArray(run.items) ? (data as Save) : null;
   if (run?.version === 3) return Array.isArray(run.cards) ? { run: { ...run, ...withItems(run) }, fight: data.fight } : null;
