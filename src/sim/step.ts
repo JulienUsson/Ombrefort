@@ -1,14 +1,29 @@
-import { MANA_MAX, MANA_SECONDS, PROJECTILE_SPEED, TIDE_FLOOR, TIDE_MULT, WAVE_PAUSE } from '../data/arena';
+import { BRIDGES, ENEMY_KEEP, MANA_MAX, MANA_SECONDS, PROJECTILE_SPEED, SPAWN_Y, TIDE_FLOOR, TIDE_MULT, WAVE_INTERVAL, WAVE_PAUSE } from '../data/arena';
 import { UNITS } from '../data/units';
 import { castSpell, separate, strike, think } from './combat';
-import { addEntity, isTower } from './state';
-import type { Entity, State } from './types';
-import { startAssault } from './waves';
+import { addEntity, isTower, laneOf, riftOpen } from './state';
+import type { Entity, SpawnGroup, State } from './types';
+import { nextWave, startAssault } from './waves';
 
 export const TICK = 1 / 60;
 
 export const manaRate = (s: State): number =>
   (s.mods.regen * (s.floor >= TIDE_FLOOR ? TIDE_MULT : 1)) / MANA_SECONDS;
+
+function spawn(s: State, g: SpawnGroup): void {
+  let ln = laneOf(g.x);
+  if (!riftOpen(s, ln)) {
+    if (g.u !== 'colosse') return;
+    ln = riftOpen(s, 1 - ln) ? 1 - ln : ln;
+  }
+  const open = riftOpen(s, ln);
+  const x = open ? (BRIDGES[ln as 0 | 1] ?? g.x) : ENEMY_KEEP.x + (ln ? 2.6 : -2.6);
+  const y = open ? SPAWN_Y : ENEMY_KEEP.y + 1.5;
+  for (let i = 0; i < g.n; i++) {
+    const e = addEntity(s, g.u, 'e', x + (i - (g.n - 1) / 2) * 0.8, y + (i % 2) * 0.5);
+    e.ln = ln;
+  }
+}
 
 export function step(s: State, dt: number): void {
   if (s.paused || (s.phase !== 'play' && s.phase !== 'between' && s.phase !== 'won')) return;
@@ -25,7 +40,7 @@ export function step(s: State, dt: number): void {
     while (s.q.length && (s.q[0]?.t ?? Infinity) <= s.wt) {
       const g = s.q.shift();
       if (!g) break;
-      for (let i = 0; i < g.n; i++) addEntity(s, g.u, 'e', g.x + (i - (g.n - 1) / 2) * 0.8, 0.7 + (i % 2) * 0.5);
+      spawn(s, g);
     }
   }
   for (const d of s.del) {
@@ -62,24 +77,36 @@ export function step(s: State, dt: number): void {
   for (const e of s.ents) {
     if (e.hp > 0) continue;
     e.dead = true;
-    if (e.side === 'e') s.kills++;
+    if (e.side === 'e' && !isTower(e.u)) s.kills++;
     s.fx.push({ k: 'puff', x: e.x, y: e.y, r: UNITS[e.u].r, t: 0, d: 0.5, c: e.side === 'e' ? '60,40,80' : '230,230,230' });
     if (isTower(e.u)) s.ruins.push({ x: e.x, y: e.y, r: UNITS[e.u].r });
     if (e.u === 'king') s.phase = 'over';
+    else if (e.u === 'coeur' && s.phase !== 'over') conquer(s);
   }
   s.ents = s.ents.filter((e) => !e.dead);
-  if (s.phase === 'play' && !s.q.length && !s.ents.some((e) => e.side === 'e')) {
-    const next = s.waves.shift();
-    if (next) {
-      s.q = next;
-      s.wave++;
-      s.phase = 'between';
-      s.bt = WAVE_PAUSE;
-      return;
-    }
-    s.phase = 'won';
-    s.fx.push({ k: 'ban', x: 0, y: 0, t: 0, d: 1.6, txt: 'Étage tenu' });
+  if (s.phase !== 'play' || s.q.length) return;
+  const clear = !s.ents.some((e) => e.side === 'e' && !isTower(e.u));
+  if (!clear && s.wt < WAVE_INTERVAL) return;
+  s.q = nextWave(s);
+  s.wave++;
+  if (clear) {
+    s.phase = 'between';
+    s.bt = WAVE_PAUSE;
+  } else {
+    startAssault(s);
   }
+}
+
+function conquer(s: State): void {
+  s.phase = 'won';
+  s.q = [];
+  for (const o of s.ents) {
+    if (o.side !== 'e' || o.dead || o.hp <= 0) continue;
+    o.dead = true;
+    s.fx.push({ k: 'puff', x: o.x, y: o.y, r: UNITS[o.u].r, t: 0, d: 0.5, c: '60,40,80' });
+    if (isTower(o.u)) s.ruins.push({ x: o.x, y: o.y, r: UNITS[o.u].r });
+  }
+  s.fx.push({ k: 'ban', x: 0, y: 0, t: 0, d: 1.6, txt: 'Étage conquis' });
 }
 
 export function advance(s: State, seconds: number): void {

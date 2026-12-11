@@ -2,8 +2,8 @@ import { deckCapacity } from './run';
 import type { CardInst, State } from '../sim';
 import type { Run } from './types';
 
-const KEY = 'ombrefort.save.v2';
-const LEGACY_KEYS = ['ombrefort.save.v1'];
+const KEY = 'ombrefort.save.v3';
+const LEGACY_KEYS = ['ombrefort.save.v2', 'ombrefort.save.v1'];
 const BEST_KEY = 'ombrefort.best.v1';
 
 export interface Save {
@@ -24,12 +24,17 @@ interface RunV1 extends Omit<Run, 'version' | 'cards' | 'deck'> {
   deck: CardInst[];
 }
 
-export function migrate(data: { run: Run | RunV1; fight: State | null }): Save | null {
+interface RunV2 extends Omit<Run, 'version'> {
+  version: 2;
+}
+
+export function migrate(data: { run: Run | RunV2 | RunV1; fight: State | null }): Save | null {
   const run = data.run;
-  if (run?.version === 2) return Array.isArray(run.cards) ? (data as Save) : null;
+  if (run?.version === 3) return Array.isArray(run.cards) ? (data as Save) : null;
+  if (run?.version === 2) return Array.isArray(run.cards) ? { run: { ...run, version: 3 }, fight: null } : null;
   if (run?.version !== 1 || !Array.isArray(run.deck)) return null;
   const { deck, ...rest } = run;
-  const next: Run = { ...rest, version: 2, cards: deck, deck: [] };
+  const next: Run = { ...rest, version: 3, cards: deck, deck: [] };
   next.deck = deck.slice(0, deckCapacity(next)).map((c) => c.uid);
   return { run: next, fight: null };
 }

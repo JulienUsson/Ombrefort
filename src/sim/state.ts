@@ -1,11 +1,15 @@
-import { AMPLE_MANA, ASSAULT_DELAY, KING_POS, MANA_START, SIDE_TOWERS } from '../data/arena';
+import { AMPLE_MANA, ASSAULT_DELAY, COLS, ENEMY_KEEP, ENEMY_TOWERS, KING_POS, MANA_START, SIDE_TOWERS } from '../data/arena';
 import { MAX_HAND } from '../data/run';
-import { ELITE_HP_MULT, ENEMY_DMG_PER_FLOOR, ENEMY_HP_PER_FLOOR, UNITS } from '../data/units';
+import { ELITE_HP_MULT, ENEMY_DMG_PER_FLOOR, ENEMY_HP_PER_FLOOR, STRUCTURE_HP_PER_FLOOR, UNITS } from '../data/units';
 import { normalizeSeed, shuffle } from './rng';
 import type { CardInst, Entity, FightSetup, Mods, RelicId, Side, State, TowerId, UnitId } from './types';
 import { makeWaves } from './waves';
 
-export const isTower = (u: UnitId): u is TowerId => u === 'tower' || u === 'king';
+export const isTower = (u: UnitId): u is TowerId => u === 'tower' || u === 'king' || u === 'obelisk' || u === 'coeur';
+
+export const isKeep = (u: UnitId): boolean => u === 'king' || u === 'coeur';
+
+export const laneOf = (x: number): number => (x < COLS / 2 ? 0 : 1);
 
 export function relicMods(relics: readonly RelicId[]): Mods {
   const m: Mods = { dmg: 1, hp: 1, tdmg: 1, sdmg: 1, regen: 1 };
@@ -24,7 +28,8 @@ export function addEntity(s: State, u: UnitId, side: Side, x: number, y: number,
   let hpMult = 1;
   let pow = 1;
   if (side === 'e') {
-    hpMult = (1 + ENEMY_HP_PER_FLOOR * (s.floor - 1)) * (s.kind === 'elite' ? ELITE_HP_MULT : 1);
+    const perFloor = isTower(u) ? STRUCTURE_HP_PER_FLOOR : ENEMY_HP_PER_FLOOR;
+    hpMult = (1 + perFloor * (s.floor - 1)) * (s.kind === 'elite' ? ELITE_HP_MULT : 1);
     pow = 1 + ENEMY_DMG_PER_FLOOR * (s.floor - 1);
   } else if (isTower(u)) {
     pow = s.mods.tdmg;
@@ -33,7 +38,8 @@ export function addEntity(s: State, u: UnitId, side: Side, x: number, y: number,
     pow = s.mods.dmg * mult;
   }
   const hp = Math.round(def.hp * hpMult);
-  const e: Entity = { id: s.nid++, u, side, x, y, hp, max: hp, pow, cd: def.hit * 0.5, tid: 0, rt: 0, frz: 0, fl: 0, atk: 0 };
+  const ln = isKeep(u) ? -1 : laneOf(x);
+  const e: Entity = { id: s.nid++, u, side, ln, x, y, hp, max: hp, pow, cd: def.hit * 0.5, tid: 0, rt: 0, frz: 0, fl: 0, atk: 0 };
   s.ents.push(e);
   return e;
 }
@@ -53,7 +59,6 @@ export function emptyState(seed: number): State {
     q: [],
     waves: [],
     wave: 0,
-    waveCount: 0,
     ents: [],
     proj: [],
     fx: [],
@@ -83,6 +88,11 @@ export function placeTowers(s: State, towers: FightSetup['towers']): void {
   addEntity(s, 'king', 'p', KING_POS.x, KING_POS.y).hp = Math.min(UNITS.king.hp, towers[2]);
 }
 
+export function placeEnemy(s: State): void {
+  for (const t of ENEMY_TOWERS) addEntity(s, 'obelisk', 'e', t.x, t.y);
+  addEntity(s, 'coeur', 'e', ENEMY_KEEP.x, ENEMY_KEEP.y);
+}
+
 export function createFight(setup: FightSetup): State {
   const s = emptyState(setup.seed);
   s.phase = 'between';
@@ -97,19 +107,21 @@ export function createFight(setup: FightSetup): State {
   s.hand = order.slice(0, n);
   s.cyc = order.slice(n);
   placeTowers(s, setup.towers);
+  placeEnemy(s);
   const waves = makeWaves(s);
   s.q = waves.shift() ?? [];
   s.waves = waves;
   s.wave = 1;
-  s.waveCount = waves.length + 1;
   return s;
 }
 
 export const cardOf = (s: State, uid: number): CardInst | undefined => s.deck.find((c) => c.uid === uid);
 
-export const enemiesAlive = (s: State): number => s.ents.filter((e) => e.side === 'e' && e.hp > 0).length;
+export const enemiesAlive = (s: State): number => s.ents.filter((e) => e.side === 'e' && e.hp > 0 && !isTower(e.u)).length;
 
-export const towersStanding = (s: State): number => s.ents.filter((e) => isTower(e.u)).length;
+export const towersStanding = (s: State): number => s.ents.filter((e) => e.side === 'p' && isTower(e.u)).length;
+
+export const riftOpen = (s: State, ln: number): boolean => s.ents.some((e) => e.u === 'obelisk' && e.ln === ln && e.hp > 0);
 
 export function towerHp(s: State): FightSetup['towers'] {
   const side = (x: number) => s.ents.find((e) => e.u === 'tower' && e.x === x)?.hp ?? null;

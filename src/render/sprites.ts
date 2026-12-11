@@ -171,6 +171,10 @@ export function drawUnit(c: Ctx, u: UnitId, x: number, y: number, t: number, e: 
     case 'king':
       drawTower(c, u, x, y);
       break;
+    case 'obelisk':
+    case 'coeur':
+      drawShadowTower(c, u, x, y, t);
+      break;
   }
 }
 
@@ -201,5 +205,30 @@ export function drawTower(c: Ctx, u: 'tower' | 'king', x: number, y: number): vo
     c.arc(x, y - 0.07, 0.23, Math.PI, 0);
     c.fillStyle = '#2f7d3a';
     c.fill();
+  }
+}
+
+export function drawShadowTower(c: Ctx, u: 'obelisk' | 'coeur', x: number, y: number, t: number): void {
+  const r = UNITS[u].r;
+  ell(c, x + 0.25, y + 0.4, r * 1.05, r * 0.8, 'rgba(0,0,0,.3)');
+  const spikes: Array<[number, number]> = [];
+  const n = u === 'coeur' ? 12 : 9;
+  for (let i = 0; i < n * 2; i++) {
+    const a = (i / (n * 2)) * Math.PI * 2 - Math.PI / 2;
+    const q = i % 2 ? r * 0.86 : r * 1.08;
+    spikes.push([x + Math.cos(a) * q, y + Math.sin(a) * q]);
+  }
+  poly(c, spikes, '#1d1628');
+  circ(c, x, y, r * 0.9, SHADOW_BODY);
+  shade(c, x, y, r * 0.9);
+  circ(c, x, y, r * 0.6, '#1d1628');
+  const pulse = 0.5 + Math.sin(t * 3 + x) * 0.15;
+  circ(c, x, y, r * 0.48, `rgba(182,255,74,${pulse * 0.35})`);
+  if (u === 'coeur') {
+    poly(c, [[x, y - 0.55], [x + 0.4, y], [x, y + 0.55], [x - 0.4, y]], SHADOW_EYE);
+    circ(c, x, y, 0.16, '#1d1628');
+  } else {
+    ell(c, x, y, 0.36, 0.22, SHADOW_EYE);
+    circ(c, x, y, 0.12, '#1d1628');
   }
 }

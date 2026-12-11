@@ -1,6 +1,6 @@
 import { BRIDGES } from '../data/arena';
 import { FLOORS } from '../data/run';
-import { GROUPS, WAVE_BASE, WAVE_PER_FLOOR, WAVE_SHAPES } from '../data/units';
+import { GROUPS, WAVE_BASE, WAVE_GROWTH, WAVE_PER_FLOOR, WAVE_SHAPES } from '../data/units';
 import { pickOne, rand } from './rng';
 import type { GroupEnemyId, SpawnGroup, State } from './types';
 
@@ -22,9 +22,20 @@ function makeWave(s: State, budget: number, opening: GroupEnemyId[], bosses: num
   return q.sort((a, b) => a.t - b.t);
 }
 
+const waveBase = (s: State): number => WAVE_BASE + s.floor * WAVE_PER_FLOOR;
+
+export function nextWave(s: State): SpawnGroup[] {
+  const scripted = s.waves.shift();
+  if (scripted) return scripted;
+  const shape = WAVE_SHAPES[s.kind];
+  const top = Math.max(...shape);
+  const extra = s.wave + 1 - shape.length;
+  return makeWave(s, waveBase(s) * (top + WAVE_GROWTH * extra), [], 0);
+}
+
 export function makeWaves(s: State): SpawnGroup[][] {
   const f = s.floor;
-  const base = WAVE_BASE + f * WAVE_PER_FLOOR;
+  const base = waveBase(s);
   const shape = WAVE_SHAPES[s.kind];
   const heavy = (): GroupEnemyId => (f >= GROUPS.belier.from && rand(s) < 0.5 ? 'belier' : 'brute');
   return shape.map((mult, i) => {
@@ -40,7 +51,7 @@ export function startAssault(s: State): void {
   s.phase = 'play';
   const label =
     s.wave > 1
-      ? `Vague ${s.wave} / ${s.waveCount}`
+      ? `Vague ${s.wave}`
       : s.kind === 'boss'
         ? 'Le Gardien'
         : s.kind === 'elite'

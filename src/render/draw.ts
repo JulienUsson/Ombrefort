@@ -1,7 +1,7 @@
-import { COLS, DEPLOY_MIN_Y, FORMATIONS, ROWS } from '../data/arena';
+import { COLS, DEPLOY_MIN_Y, FORMATIONS, LANES, ROWS } from '../data/arena';
 import { CARDS } from '../data/cards';
 import { UNITS } from '../data/units';
-import { canAct, cardOf, deployPos, isTower } from '../sim';
+import { canAct, cardOf, deployPos, isTower, riftOpen } from '../sim';
 import type { Entity, Fx, Projectile, State } from '../sim';
 import { drawField } from './field';
 import { GOLD, OUTLINE, SHADOW_EYE } from './palette';
@@ -22,13 +22,15 @@ export interface View {
 export function render(c: Ctx, s: State, view: View, ptr: Pointer | null, clock: number): void {
   c.setTransform(view.scale * view.dpr, 0, 0, view.scale * view.dpr, 0, 0);
   c.clearRect(0, 0, COLS, ROWS);
-  drawField(c, clock, s.ruins);
+  drawField(c, clock, s.ruins, [0, 1].filter((ln) => riftOpen(s, ln)));
   const selUid = s.sel !== null ? s.hand[s.sel] : undefined;
   const selInst = selUid !== undefined ? cardOf(s, selUid) : undefined;
   const sel = selInst ? CARDS[selInst.key] : null;
   if (sel?.kind === 'troop') {
     c.fillStyle = 'rgba(120,10,30,.22)';
     c.fillRect(0, 0, COLS, DEPLOY_MIN_Y);
+    c.fillStyle = 'rgba(0,0,0,.14)';
+    c.fillRect(LANES[0].max, DEPLOY_MIN_Y, LANES[1].min - LANES[0].max, ROWS - DEPLOY_MIN_Y);
     c.setLineDash([0.4, 0.3]);
     line(c, 0, DEPLOY_MIN_Y, COLS, DEPLOY_MIN_Y, 'rgba(255,255,255,.7)', 0.06);
     c.setLineDash([]);
@@ -58,11 +60,11 @@ export function render(c: Ctx, s: State, view: View, ptr: Pointer | null, clock:
   for (const e of list) if (isTower(e.u) || e.hp < e.max) drawBar(c, e);
   for (const f of s.fx) drawFx(c, f);
   if (s.phase === 'between' && !s.paused) {
-    const label = s.wave > 1 ? `Vague ${s.wave} / ${s.waveCount} dans ${Math.ceil(s.bt)} s` : `L'assaut commence dans ${Math.ceil(s.bt)} s`;
-    outlinedText(c, label, COLS / 2, 6.5, 1, '#fff', OUTLINE);
+    const label = s.wave > 1 ? `Vague ${s.wave} dans ${Math.ceil(s.bt)} s` : `L'assaut commence dans ${Math.ceil(s.bt)} s`;
+    outlinedText(c, label, COLS / 2, 11.6, 1, '#fff', OUTLINE);
   }
-  if (s.waveCount > 1 && (s.phase === 'play' || s.phase === 'between')) {
-    outlinedText(c, `Vague ${s.wave} / ${s.waveCount}`, COLS / 2, 2.6, 0.8, '#fff', OUTLINE);
+  if (s.wave > 0 && (s.phase === 'play' || s.phase === 'between')) {
+    outlinedText(c, `Vague ${s.wave}`, COLS / 2, 12.9, 0.7, '#fff', OUTLINE);
   }
   if (sel && ptr?.inside && canAct(s)) {
     const ok = s.mana >= sel.cost;

@@ -1,5 +1,5 @@
-import { AGGRO_RANGE, BRIDGES, COLS, RIVER_BOTTOM, RIVER_MID, RIVER_TOP, ROWS } from '../data/arena';
-import { CARDS, levelMult } from '../data/cards';
+import { AGGRO_RANGE, BRIDGES, COLS, LANES, RIVER_BOTTOM, RIVER_MID, RIVER_TOP, ROWS } from '../data/arena';
+import { CARDS, TOWER_SPELL_MULT, levelMult } from '../data/cards';
 import { UNITS } from '../data/units';
 import { isTower } from './state';
 import type { CardId, Entity, Side, State } from './types';
@@ -9,6 +9,8 @@ export const gap = (a: Entity, b: Entity): number => Math.hypot(a.x - b.x, a.y -
 export const canHit = (e: Entity, o: Entity): boolean =>
   (!UNITS[o.u].air || !!UNITS[e.u].hitsAir) && (!UNITS[e.u].buildingsOnly || !!UNITS[o.u].building);
 
+export const sameLane = (e: Entity, o: Entity): boolean => e.ln < 0 || o.ln < 0 || e.ln === o.ln;
+
 export function pickTarget(s: State, e: Entity): Entity | null {
   const d = UNITS[e.u];
   let best: Entity | null = null;
@@ -16,14 +18,23 @@ export function pickTarget(s: State, e: Entity): Entity | null {
   for (const o of s.ents) {
     if (o.side === e.side || o.hp <= 0 || !canHit(e, o)) continue;
     const g = gap(e, o);
-    if (d.spd === 0 && g > d.rng) continue;
-    if (e.side === 'e' && !d.buildingsOnly && !UNITS[o.u].building && g > AGGRO_RANGE) continue;
+    if (d.spd === 0) {
+      if (g > d.rng) continue;
+    } else {
+      if (!sameLane(e, o)) continue;
+      if (!UNITS[o.u].building && g > AGGRO_RANGE) continue;
+    }
     if (g < bd) {
       bd = g;
       best = o;
     }
   }
   return best;
+}
+
+export function clampLane(e: Entity): void {
+  const lane = LANES[e.ln as 0 | 1];
+  if (lane) e.x = Math.max(lane.min, Math.min(lane.max, e.x));
 }
 
 const BRIDGE_LANE = 0.7;
@@ -38,7 +49,8 @@ export function waypoint(e: Entity, tx: number, ty: number): [number, number] {
   const inRiver = e.y > RIVER_TOP - 0.05 && e.y < RIVER_BOTTOM + 0.05;
   if (top === targetTop && !inRiver) return [tx, ty];
   const [b0, b1] = BRIDGES;
-  const bx = Math.abs(e.x - b0) + Math.abs(tx - b0) <= Math.abs(e.x - b1) + Math.abs(tx - b1) ? b0 : b1;
+  const lb = BRIDGES[e.ln as 0 | 1];
+  const bx = lb ?? (Math.abs(e.x - b0) + Math.abs(tx - b0) <= Math.abs(e.x - b1) + Math.abs(tx - b1) ? b0 : b1);
   const lane = Math.max(bx - BRIDGE_LANE, Math.min(bx + BRIDGE_LANE, e.x));
   if (inRiver || Math.abs(e.x - bx) <= BRIDGE_LANE + 0.05) return [lane, targetTop ? RIVER_TOP - 0.5 : RIVER_BOTTOM + 0.5];
   return [lane, top ? RIVER_TOP - 0.25 : RIVER_BOTTOM + 0.25];
@@ -76,6 +88,7 @@ export function castSpell(s: State, key: CardId, lvl: number, x: number, y: numb
   if (c.kind !== 'spell') return;
   const amount = c.amount * levelMult(key, lvl) * s.mods.sdmg;
   const inside = (o: Entity) => o.hp > 0 && Math.hypot(o.x - x, o.y - y) <= c.radius + UNITS[o.u].r * 0.5;
+  const hurt = (o: Entity) => amount * (isTower(o.u) ? TOWER_SPELL_MULT : 1);
   if (c.effect === 'heal') {
     for (const o of s.ents) if (o.side === 'p' && inside(o)) o.hp = Math.min(o.max, o.hp + amount);
     s.fx.push({ k: 'heal', x, y, r: c.radius, t: 0, d: 0.7, c: '120,255,150' });
@@ -84,10 +97,10 @@ export function castSpell(s: State, key: CardId, lvl: number, x: number, y: numb
   if (c.effect === 'bolt') {
     const hits = s.ents
       .filter((o) => o.side === 'e' && inside(o))
-      .sort((a, b) => b.hp - a.hp)
+      .sort((a, b) => Number(isTower(a.u)) - Number(isTower(b.u)) || b.hp - a.hp)
       .slice(0, c.targets ?? 1);
     for (const o of hits) {
-      o.hp -= amount;
+      o.hp -= hurt(o);
       o.fl = 0.2;
       s.fx.push({ k: 'bolt', x: o.x, y: o.y, t: 0, d: 0.35 });
     }
@@ -95,7 +108,7 @@ export function castSpell(s: State, key: CardId, lvl: number, x: number, y: numb
   }
   for (const o of s.ents) {
     if (o.side !== 'e' || !inside(o)) continue;
-    o.hp -= amount;
+    o.hp -= hurt(o);
     o.fl = 0.15;
     if (c.freeze) o.frz = c.freeze;
   }
@@ -186,6 +199,7 @@ export function separate(s: State): void {
     const u = UNITS[e.u];
     if (u.building) continue;
     e.x = Math.max(u.r * 0.6, Math.min(COLS - u.r * 0.6, e.x));
+    clampLane(e);
     e.y = Math.max(0.3, Math.min(ROWS - 0.3, e.y));
     if (!u.air && e.y > RIVER_TOP && e.y < RIVER_BOTTOM) {
       const bx = nearestBridge(e.x);

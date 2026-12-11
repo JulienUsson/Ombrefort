@@ -1,6 +1,6 @@
 # Ombrefort
 
-Roguelike de tower defense en temps réel, joué avec des cartes. Vous descendez les douze étages d'un donjon envahi par les ombres. Vous partez avec quatre cartes, votre collection grandit à chaque étage et vous choisissez celles qui partent au combat, et vos tours gardent leurs blessures d'un combat à l'autre jusqu'au Gardien du douzième étage.
+Jeu de cartes en temps réel, entre tower defense et roguelike. Vous descendez les douze étages d'un donjon envahi par les ombres. Vous partez avec quatre cartes, votre collection grandit à chaque étage et vous choisissez celles qui partent au combat, et vos tours gardent leurs blessures d'un combat à l'autre jusqu'au Gardien du douzième étage.
 
 Le jeu est une PWA : sur téléphone, on l'installe depuis le navigateur et il fonctionne hors ligne.
 
@@ -16,12 +16,14 @@ Ouvrez l'URL affichée. `--host` est activé, donc le jeu est aussi accessible d
 En combat :
 
 - toucher une carte puis le terrain, ou glisser la carte sur l'arène ;
-- les troupes se posent sous la rivière, les sorts n'importe où ;
+- l'arène a deux couloirs, un par pont. Une troupe reste dans son couloir : elle peut s'écarter un peu pour contourner ou se battre, mais jamais passer dans l'autre. Posée au milieu, elle rejoint le couloir le plus proche ;
+- les troupes se posent sous la rivière, puis remontent leur couloir vers les tours ennemies. Les sorts se lancent n'importe où et ne font qu'un tiers de leurs dégâts aux tours ;
 - `1` à `4` pour choisir une carte, `Échap` pour annuler, `Espace` pour la pause.
 
 ## La descente
 
-- **Étages** : 12. Chaque combat compte trois vagues, de plus en plus fournies, avec une courte pause entre elles. Le Gardien (le Colosse) garde les étages 6 et 12 et arrive avec la dernière vague.
+- **Étages** : 12. Pour conquérir un étage, il faut détruire le Cœur d'ombre, tout en haut de l'arène. Deux obélisques le protègent, un par couloir.
+- **Vagues** : les ombres sortent d'une faille devant chaque obélisque. Une nouvelle vague arrive dès que le terrain est vide (après 4 s de pause), ou au bout de 26 s. Les vagues grossissent tant que le Cœur tient. Détruire un obélisque ferme sa faille : plus aucune ombre ne sort de ce couloir. Le Gardien (le Colosse) arrive avec la troisième vague aux étages 6 et 12.
 - **Portes** : après chaque étage, on choisit la suivante parmi deux ou trois.
   - Combat : une carte en récompense.
   - Élite (dès l'étage 3) : un assaut renforcé, une relique puis une carte, souvent rare.
@@ -75,7 +77,8 @@ Le workflow `Pages` publie `dist/` sur GitHub Pages à chaque push sur `main`. I
 
 - [x] PWA installable et jouable hors ligne
 - [x] Descente roguelike : étages, deck qui grandit, reliques, feu de camp, autel
-- [x] Combats en trois vagues, gestion du deck et de la réserve
+- [x] Gestion du deck et de la réserve
+- [x] Combats offensifs : détruire le Cœur d'ombre, deux couloirs séparés
 - [ ] Équilibrage : simulateur de parties automatiques en ligne de commande
 - [ ] Son et musique
 - [ ] Progression entre les descentes (déblocage de cartes)
