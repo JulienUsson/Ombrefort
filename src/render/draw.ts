@@ -52,7 +52,7 @@ export function render(c: Ctx, s: State, view: View, ptr: Pointer | null, clock:
   if (facing.size > s.ents.length * 2 + 50) for (const id of facing.keys()) if (!byId.has(id)) facing.delete(id);
   for (const e of list) {
     const healR = UNITS[e.u].healR;
-    if (healR) circ(c, e.x, e.y, healR, `rgba(120,255,150,${0.07 + Math.sin(clock * 4) * 0.025})`);
+    if (healR) circ(c, e.x, e.y, healR, `rgba(${e.side === 'p' ? '120,255,150' : '150,90,200'},${0.08 + Math.sin(clock * 4) * 0.025})`);
   }
   for (const e of list) {
     drawUnit(c, e.u, e.x, e.y, clock, e, UNITS[e.u].building ? 0 : faceAngle(e, byId));
@@ -118,7 +118,10 @@ function drawProjectile(c: Ctx, p: Projectile): void {
   } else if (p.k === 'bombardier') {
     circ(c, p.x, p.y, 0.17, '#2a2a2e');
     circ(c, p.x + 0.08, p.y - 0.12, 0.05, '#ffcf3a');
-  } else if (p.k === 'cracheur') {
+  } else if (p.k === 'mortier') {
+    circ(c, p.x, p.y, 0.22, '#33343c');
+    circ(c, p.x - 0.06, p.y - 0.06, 0.07, 'rgba(182,255,74,.8)');
+  } else if (p.k === 'cracheur' || p.k === 'chaman') {
     circ(c, p.x, p.y, 0.2, 'rgba(182,255,74,.4)');
     circ(c, p.x, p.y, 0.1, SHADOW_EYE);
   } else {

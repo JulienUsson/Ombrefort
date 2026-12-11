@@ -15,8 +15,21 @@ export type TroopId =
   | 'necro'
   | 'squelette'
   | 'sapeur';
-export type EnemyId = 'rodeur' | 'chauve' | 'cracheur' | 'brute' | 'belier' | 'colosse';
-export type GroupEnemyId = Exclude<EnemyId, 'colosse'>;
+export type EnemyId =
+  | 'rodeur'
+  | 'chauve'
+  | 'cracheur'
+  | 'brute'
+  | 'belier'
+  | 'colosse'
+  | 'boutefeu'
+  | 'chaman'
+  | 'spectre'
+  | 'carapace'
+  | 'mere'
+  | 'larve'
+  | 'mortier';
+export type GroupEnemyId = Exclude<EnemyId, 'colosse' | 'larve'>;
 export type TowerId = 'king' | 'obelisk';
 export type UnitId = TroopId | EnemyId | TowerId;
 export type CardId =
@@ -61,7 +74,8 @@ export interface UnitDef {
   life?: number;
   heal?: number;
   healR?: number;
-  summon?: { u: TroopId; n: number; every: number };
+  summon?: { u: TroopId | EnemyId; n: number; every: number };
+  armor?: number;
   kamikaze?: boolean;
 }
 

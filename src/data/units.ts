@@ -21,6 +21,13 @@ export const UNITS: Record<UnitId, UnitDef> = {
   cracheur: { hp: 190, dmg: 55, rng: 4.5, spd: 1.05, hit: 1.3, r: 0.42, hitsAir: true, proj: true },
   chauve: { hp: 110, dmg: 40, rng: 0.7, spd: 1.9, hit: 0.9, r: 0.35, air: true, hitsAir: true },
   belier: { hp: 950, dmg: 210, rng: 0.9, spd: 1.2, hit: 1.5, r: 0.7, buildingsOnly: true },
+  boutefeu: { hp: 120, dmg: 220, rng: 0.7, spd: 1.7, hit: 0.5, r: 0.38, splash: 1.4, kamikaze: true },
+  chaman: { hp: 260, dmg: 30, rng: 3.5, spd: 1, hit: 1.4, r: 0.42, hitsAir: true, proj: true, heal: 30, healR: 2.8 },
+  spectre: { hp: 480, dmg: 70, rng: 0.8, spd: 0.9, hit: 1.2, r: 0.5, air: true, hitsAir: true },
+  carapace: { hp: 700, dmg: 60, rng: 0.9, spd: 0.8, hit: 1.2, r: 0.6, armor: 30 },
+  mere: { hp: 900, dmg: 50, rng: 0.9, spd: 0.6, hit: 1.5, r: 0.7, summon: { u: 'larve', n: 3, every: 7 } },
+  larve: { hp: 55, dmg: 24, rng: 0.6, spd: 1.8, hit: 0.8, r: 0.28 },
+  mortier: { hp: 300, dmg: 110, rng: 7, spd: 0.7, hit: 3, r: 0.5, proj: true, splash: 1.3 },
   colosse: { hp: 4200, dmg: 260, rng: 1.3, spd: 0.55, hit: 2, r: 1.15, splash: 1.2 },
   king: { hp: 4200, dmg: 150, rng: 8.5, spd: 0, hit: 0.8, r: 1.6, hitsAir: true, proj: true, building: true },
   obelisk: { hp: 1300, dmg: 42, rng: 6, spd: 0, hit: 0.9, r: 1.3, hitsAir: true, proj: true, building: true },
@@ -33,6 +40,13 @@ export const ENEMY_NAMES: Record<EnemyId, string> = {
   brute: 'Brutes',
   belier: 'Béliers',
   colosse: 'Colosse',
+  boutefeu: 'Boutefeux',
+  chaman: 'Chamans',
+  spectre: 'Spectres',
+  carapace: 'Carapaces',
+  mere: 'Mères des larves',
+  larve: 'Larves',
+  mortier: 'Mortiers',
 };
 
 export const SHADOWS: Record<EnemyId | 'obelisk', { name: string; desc: string }> = {
@@ -42,6 +56,13 @@ export const SHADOWS: Record<EnemyId | 'obelisk', { name: string; desc: string }
   brute: { name: 'Brute', desc: 'Lente et épaisse, frappe fort au corps à corps.' },
   belier: { name: 'Bélier', desc: 'Ignore vos troupes et fonce sur le donjon.' },
   colosse: { name: 'Colosse', desc: 'Le Gardien des étages 6 et 12. Ses coups touchent tout autour de lui.' },
+  boutefeu: { name: 'Boutefeu', desc: 'Court sur la première cible venue et explose. Les volants ne craignent rien.' },
+  chaman: { name: 'Chaman', desc: 'Soigne les ombres autour de lui. À abattre en premier.' },
+  spectre: { name: 'Spectre', desc: "Volant robuste : il faut de quoi toucher les volants pour l'arrêter." },
+  carapace: { name: 'Carapace', desc: "Son armure retire 30 dégâts à chaque coup : les essaims s'y cassent les dents, pas les gros coups ni les sorts." },
+  mere: { name: 'Mère des larves', desc: "Lente, elle pond trois larves toutes les 7 s tant qu'elle vit." },
+  larve: { name: 'Larve', desc: 'Pondue par la Mère des larves. Fragile mais rapide.' },
+  mortier: { name: 'Mortier', desc: 'Bombarde de très loin, avec des dégâts de zone au sol.' },
   obelisk: { name: "Tour d'ombre", desc: "Garde la rangée du haut. Toutes doivent tomber pour conquérir l'étage." },
 };
 
@@ -51,8 +72,15 @@ export const GROUPS: Record<GroupEnemyId, { n: number; cost: number; from: numbe
   cracheur: { n: 2, cost: 2.5, from: 2 },
   brute: { n: 1, cost: 3, from: 3 },
   belier: { n: 1, cost: 4, from: 4 },
+  boutefeu: { n: 2, cost: 3, from: 3 },
+  chaman: { n: 1, cost: 3, from: 4 },
+  spectre: { n: 1, cost: 4, from: 5 },
+  carapace: { n: 1, cost: 3.5, from: 5 },
+  mere: { n: 1, cost: 5, from: 6 },
+  mortier: { n: 1, cost: 4, from: 7 },
 };
 
+export const ARMOR_MIN = 0.25;
 export const ENEMY_HP_PER_FLOOR = 0.1;
 export const STRUCTURE_HP_PER_FLOOR = 0.06;
 export const ENEMY_DMG_PER_FLOOR = 0.04;

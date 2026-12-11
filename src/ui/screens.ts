@@ -19,7 +19,7 @@ import {
   upgradable,
 } from '../run/run';
 import type { Run } from '../run/types';
-import type { CardId, CardInst, EnemyId, UnitDef } from '../sim';
+import type { CardId, CardInst, EnemyId, UnitDef, UnitId } from '../sim';
 import { escapeHtml as h } from './dom';
 import type { Install } from './pwa';
 
@@ -111,7 +111,9 @@ const CARD_ORDER = (Object.keys(CARDS) as CardId[]).sort(
   (a, b) => Number(CARDS[a].kind === 'spell') - Number(CARDS[b].kind === 'spell') || CARDS[a].cost - CARDS[b].cost || CARDS[a].name.localeCompare(CARDS[b].name),
 );
 
-const SHADOW_ORDER: (EnemyId | 'obelisk')[] = ['rodeur', 'chauve', 'cracheur', 'brute', 'belier', 'colosse', 'obelisk'];
+const SHADOW_ORDER: (EnemyId | 'obelisk')[] = ['rodeur', 'chauve', 'cracheur', 'boutefeu', 'brute', 'chaman', 'belier', 'spectre', 'carapace', 'mere', 'mortier', 'colosse', 'obelisk'];
+
+const SUMMONED: Partial<Record<UnitId, string>> = { squelette: 'squelettes', larve: 'larves' };
 
 const speed = (v: number): string => (v === 0 ? 'Immobile' : v < 0.8 ? 'Lente' : v < 1.3 ? 'Moyenne' : 'Rapide');
 
@@ -126,7 +128,8 @@ function traits(d: UnitDef): string[] {
   if (d.buildingsOnly) out.push('Ne vise que les bâtiments');
   if (d.kamikaze) out.push('Explose au contact');
   if (d.heal) out.push(`Soigne ${d.heal} PV/s autour`);
-  if (d.summon) out.push(`Invoque ${d.summon.n} squelettes toutes les ${d.summon.every} s`);
+  if (d.summon) out.push(`Invoque ${d.summon.n} ${SUMMONED[d.summon.u] ?? 'ombres'} toutes les ${d.summon.every} s`);
+  if (d.armor) out.push(`Armure : −${d.armor} par coup`);
   if (d.life) out.push(`S'use en ${d.life} s`);
   return out;
 }
@@ -163,9 +166,10 @@ function troopEntry(icons: Icons, key: CardId): string {
 function shadowEntry(u: EnemyId | 'obelisk'): string {
   const d = UNITS[u];
   const info = SHADOWS[u];
-  const head = u === 'obelisk' ? 'Bâtiment' : u === 'colosse' ? 'Gardien' : `Dès l'étage ${GROUPS[u].from}`;
+  const head = u === 'obelisk' ? 'Bâtiment' : u === 'colosse' ? 'Gardien' : u === 'larve' ? 'Invoquée' : `Dès l'étage ${GROUPS[u].from}`;
   const stats = [chip('PV', d.hp), chip('Dég', d.dmg), chip('Portée', reach(d)), chip('Vitesse', speed(d.spd))];
-  return beast(unitIcon(u), info.name, head, info.desc, stats, traits(d), u === 'colosse');
+  const entry = beast(unitIcon(u), info.name, head, info.desc, stats, traits(d), u === 'colosse');
+  return d.summon && d.summon.u !== u && d.summon.u in SHADOWS ? entry + shadowEntry(d.summon.u as EnemyId) : entry;
 }
 
 function bestiary(icons: Icons, tab: 'troops' | 'shadows'): string {

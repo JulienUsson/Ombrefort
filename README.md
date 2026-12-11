@@ -25,6 +25,7 @@ En combat :
 
 - **Étages** : 12. Pour conquérir un étage, il faut détruire toutes les tours d'ombre de la rangée du haut. Plus elles sont nombreuses, moins chacune a de PV et de dégâts.
 - **Ombres** : elles surgissent n'importe où dans la moitié haute de l'arène, dans un couloir au hasard, sans interruption tant qu'il reste une tour, en groupes de plus en plus fournis. Un couloir dont toutes les tours sont tombées reçoit des groupes deux fois plus petits. Avec un seul pont, les vagues sont plus légères, puisque toutes les ombres passent au même endroit. Passé trois minutes de combat, les vagues grossissent de plus en plus vite.
+- **Bestiaire des ombres** : Rôdeur, Chauve-ombre et Cracheur (étages 1-2), Boutefeu (3, explose sur la première cible au sol), Brute, Chaman (4, soigne les ombres autour de lui), Bélier, Spectre (5, volant robuste), Carapace (5, armure qui retire 30 dégâts par coup, sauf aux sorts), Mère des larves (6, pond trois larves toutes les 7 s), Mortier (7, artillerie à longue portée) et le Colosse.
 - **IA des ombres** : quand vos troupes attaquent une tour, une partie des groupes surgit juste devant elles pour les intercepter ; les autres partent par le couloir que vous défendez le moins. Quand votre mana tombe presque à zéro, le groupe suivant arrive plus tôt. Le Gardien (le Colosse) arrive avec la troisième vague aux étages 6 et 12.
 - **Portes** : après chaque étage, on choisit la suivante parmi deux ou trois.
   - Combat : une carte en récompense.
@@ -89,6 +90,7 @@ Le workflow `Pages` publie `dist/` sur GitHub Pages à chaque push sur `main`. I
 - [x] Fusion des cartes en double, stats affichées sur les cartes
 - [x] Draft du deck de départ, 20 cartes dont soin, invocation et kamikaze
 - [x] Bestiaire des troupes et des ombres
+- [x] 13 types d'ombres : soigneur, kamikaze, volant lourd, armure, pondeuse, artillerie
 - [ ] Équilibrage : simulateur de parties automatiques en ligne de commande
 - [ ] Son et musique
 - [ ] Progression entre les descentes (déblocage de cartes)

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { AI, AMPLE_MANA, DEPLOY_MIN_Y, MANA_MAX, MANA_START, RIVER_BOTTOM, RIVER_TOP, SPAWN_ZONE, WAVE_LULL } from '../src/data/arena';
 import { LAYOUTS } from '../src/data/layouts';
 import { CARDS, STARTER_DECK, TOWER_SPELL_MULT } from '../src/data/cards';
-import { OVERTIME, UNITS } from '../src/data/units';
+import { ARMOR_MIN, GROUPS, OVERTIME, UNITS } from '../src/data/units';
 import { TICK, addEntity, advance, isTower, nextWave, playCard, step } from '../src/sim';
 import { pickTarget } from '../src/sim/combat';
 import { deckOf, fight, inHand, runUntilDone, startPlay } from './helpers';
@@ -491,6 +491,84 @@ describe('fight', () => {
     playCard(s, 0, 9, 8);
     for (const e of foes) expect(e.hp).toBe(e.max - 110);
     expect(out.hp).toBe(out.max);
+  });
+
+  it('blows a boutefeu up on the first troop it reaches, sparing flyers', () => {
+    const s = startPlay(fight());
+    const knight = addEntity(s, 'chevalier', 'p', lane(0).x, 20);
+    const bug = addEntity(s, 'luciole', 'p', lane(0).x + 0.5, 20);
+    const bomb = addEntity(s, 'boutefeu', 'e', lane(0).x, 17.5);
+    for (let i = 0; i < 4 / TICK && s.ents.includes(bomb); i++) {
+      s.wt = 0;
+      s.q = [];
+      knight.frz = bug.frz = 1;
+      step(s, TICK);
+    }
+    expect(s.ents.includes(bomb)).toBe(false);
+    expect(knight.max - knight.hp).toBeCloseTo(UNITS.boutefeu.dmg, 0);
+    expect(bug.hp).toBe(bug.max);
+  });
+
+  it('heals shadows around the shaman', () => {
+    const s = startPlay(fight());
+    const shaman = addEntity(s, 'chaman', 'e', 9, 6);
+    const brute = addEntity(s, 'brute', 'e', 10, 6);
+    brute.hp = 300;
+    brute.frz = 2;
+    step(s, 1);
+    expect(brute.hp).toBeCloseTo(300 + UNITS.chaman.heal! * shaman.pow, 0);
+  });
+
+  it('shrugs off small hits with the carapace armor, but not spells', () => {
+    const s = startPlay(fight());
+    const shell = addEntity(s, 'carapace', 'e', lane(0).x, 18);
+    const lancer = addEntity(s, 'lancier', 'p', lane(0).x, 18.9);
+    const bug = addEntity(s, 'luciole', 'p', lane(0).x + 0.6, 18.4);
+    shell.frz = 99;
+    lancer.cd = bug.cd = 0;
+    const before = shell.hp;
+    step(s, TICK);
+    const armor = UNITS.carapace.armor!;
+    expect(before - shell.hp).toBeCloseTo(UNITS.lancier.dmg - armor + UNITS.luciole.dmg * ARMOR_MIN, 3);
+    lancer.hp = bug.hp = 0;
+    const hp = shell.hp;
+    inHand(s, 'fleches');
+    s.mana = MANA_MAX;
+    playCard(s, 0, shell.x, shell.y);
+    expect(hp - shell.hp).toBe(110);
+  });
+
+  it('lets the brood mother lay larvae in her lane until she dies', () => {
+    const s = startPlay(fight({ floor: 6 }));
+    const mother = addEntity(s, 'mere', 'e', lane(1).x, 5);
+    mother.ln = 1;
+    const larvae = () => s.ents.filter((e) => e.u === 'larve');
+    for (let i = 0; i < 3.6 / TICK; i++) {
+      s.wt = 0;
+      s.q = [];
+      step(s, TICK);
+    }
+    expect(larvae()).toHaveLength(3);
+    for (const l of larvae()) expect(l.ln).toBe(1);
+    mother.hp = 0;
+    for (let i = 0; i < 10 / TICK; i++) {
+      s.wt = 0;
+      s.q = [];
+      for (const l of larvae()) l.frz = 1;
+      step(s, TICK);
+    }
+    expect(larvae()).toHaveLength(3);
+  });
+
+  it('brings in each shadow type from its floor on, never earlier', () => {
+    const seen = new Map<string, number>();
+    for (let floor = 1; floor <= 11; floor++) {
+      for (let seed = 1; seed <= 12; seed++) {
+        const s = fight({ floor, seed });
+        for (const w of [...s.waves, nextWave(s), nextWave(s), nextWave(s)]) for (const g of w) if (!seen.has(g.u)) seen.set(g.u, floor);
+      }
+    }
+    for (const [u, g] of Object.entries(GROUPS)) expect(seen.get(u)).toBe(g.from);
   });
 
   it('starts with the keep health carried by the run', () => {
