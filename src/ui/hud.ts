@@ -23,7 +23,6 @@ export class Hud {
   private readonly floor = el('#wv');
   private readonly kills = el('#kc');
   private readonly deckB = el('#deckB');
-  private readonly call = el('#callB');
   private readonly pause = el('#pauseB');
   private readonly next = el<HTMLImageElement>('#nx img');
   private readonly overlay = el('#ov');
@@ -44,7 +43,6 @@ export class Hud {
     setText(this.deckB, run ? `Deck ${run.deck.length}/${deckCapacity(run)}` : 'Deck');
     this.pause.hidden = !fight || (fight.phase !== 'play' && fight.phase !== 'between');
     setText(this.pause, fight?.paused ? 'Reprendre' : 'Pause');
-    this.call.hidden = !(fight && fight.phase === 'between' && !fight.paused);
     if (fight) this.updateFight(fight);
     this.updateOverlay(app);
     this.updateSide(app);
