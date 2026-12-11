@@ -73,7 +73,7 @@ describe('fight', () => {
     expect(s.kills).toBe(0);
   });
 
-  it('closes the rift of a fallen obelisk', () => {
+  it('keeps shadows coming out of a lane whose obelisk has fallen', () => {
     const s = startPlay(fight());
     const left = s.ents.find((e) => e.u === 'obelisk' && e.ln === 0);
     if (!left) throw new Error('no obelisk');
@@ -81,15 +81,16 @@ describe('fight', () => {
     step(s, TICK);
     s.phase = 'play';
     s.q = [
-      { t: 0, u: 'rodeur', n: 3, x: BRIDGES[0] },
+      { t: 0, u: 'rodeur', n: 4, x: BRIDGES[0] },
       { t: 0, u: 'rodeur', n: 3, x: BRIDGES[1] },
       { t: 0, u: 'colosse', n: 1, x: BRIDGES[0] },
     ];
     step(s, TICK);
     const foes = s.ents.filter((e) => e.side === 'e' && !isTower(e.u));
-    expect(foes.filter((e) => e.u === 'rodeur').every((e) => e.ln === 1)).toBe(true);
-    expect(foes.filter((e) => e.u === 'rodeur')).toHaveLength(3);
-    expect(foes.find((e) => e.u === 'colosse')?.ln).toBe(1);
+    expect(foes.filter((e) => e.u === 'rodeur' && e.ln === 0)).toHaveLength(2);
+    expect(foes.filter((e) => e.u === 'rodeur' && e.ln === 1)).toHaveLength(3);
+    expect(foes.find((e) => e.u === 'colosse')?.ln).toBe(0);
+    expect(s.phase).toBe('play');
   });
 
   it('sends troops up their lane to attack the enemy obelisk', () => {

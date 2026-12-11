@@ -121,8 +121,6 @@ export const enemiesAlive = (s: State): number => s.ents.filter((e) => e.side ==
 
 export const towersStanding = (s: State): number => s.ents.filter((e) => e.side === 'p' && isTower(e.u)).length;
 
-export const riftOpen = (s: State, ln: number): boolean => s.ents.some((e) => e.u === 'obelisk' && e.ln === ln && e.hp > 0);
-
 export function towerHp(s: State): FightSetup['towers'] {
   const side = (x: number) => s.ents.find((e) => e.u === 'tower' && e.x === x)?.hp ?? null;
   const [left, right] = SIDE_TOWERS;

@@ -3,7 +3,7 @@ import type { Ruin } from '../sim/types';
 import { SHADOW_EYE } from './palette';
 import { type Ctx, circ, ell, line } from './shapes';
 
-export function drawField(c: Ctx, clock: number, ruins: readonly Ruin[], rifts: readonly number[]): void {
+export function drawField(c: Ctx, clock: number, ruins: readonly Ruin[]): void {
   c.fillStyle = '#6db54c';
   c.fillRect(0, 0, COLS, ROWS);
   c.fillStyle = 'rgba(255,255,255,.06)';
@@ -21,7 +21,7 @@ export function drawField(c: Ctx, clock: number, ruins: readonly Ruin[], rifts: 
   fog.addColorStop(1, 'rgba(30,14,48,0)');
   c.fillStyle = fog;
   c.fillRect(0, 0, COLS, RIVER_TOP);
-  for (const ln of rifts) drawRift(c, BRIDGES[ln as 0 | 1] ?? 0, SPAWN_Y + 0.3, clock);
+  for (const bx of BRIDGES) drawRift(c, bx, SPAWN_Y + 0.3, clock);
   c.fillStyle = '#2e7a45';
   c.fillRect(0, RIVER_TOP - 0.15, COLS, RIVER_BOTTOM - RIVER_TOP + 0.3);
   const water = c.createLinearGradient(0, RIVER_TOP, 0, RIVER_BOTTOM);
