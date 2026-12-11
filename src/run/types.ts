@@ -10,10 +10,11 @@ export interface Reward {
 }
 
 export interface Run {
-  version: 1;
+  version: 2;
   seed: number;
   floor: number;
-  deck: CardInst[];
+  cards: CardInst[];
+  deck: number[];
   nextUid: number;
   relics: RelicId[];
   towers: TowerHp;

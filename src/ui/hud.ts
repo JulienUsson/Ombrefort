@@ -3,7 +3,7 @@ import { TIDE_FLOOR } from '../data/arena';
 import { CARDS, RELICS } from '../data/cards';
 import { FLOORS } from '../data/run';
 import { ENEMY_NAMES } from '../data/units';
-import { currentFloor } from '../run/run';
+import { currentFloor, deckCapacity, deckCards, reserveCards } from '../run/run';
 import { type CardId, type EnemyId, type State, cardOf } from '../sim';
 import { el, escapeHtml, setText } from './dom';
 import type { Install } from './pwa';
@@ -41,10 +41,11 @@ export class Hud {
     setText(this.floor, run ? `Étage ${currentFloor(run)} / ${FLOORS}` : '');
     setText(this.kills, run ? plural(run.kills + (fight?.kills ?? 0), 'ombre') : '');
     this.deckB.hidden = !run;
-    setText(this.deckB, run ? `Deck ${run.deck.length}` : 'Deck');
+    setText(this.deckB, run ? `Deck ${run.deck.length}/${deckCapacity(run)}` : 'Deck');
     this.pause.hidden = !fight || (fight.phase !== 'play' && fight.phase !== 'between');
     setText(this.pause, fight?.paused ? 'Reprendre' : 'Pause');
     this.call.hidden = !(fight && fight.phase === 'between' && !fight.paused);
+    if (fight) setText(this.call, fight.wave > 1 ? 'Vague suivante' : "Lancer l'assaut");
     if (fight) this.updateFight(fight);
     this.updateOverlay(app);
     this.updateSide(app);
@@ -100,19 +101,21 @@ export class Hud {
   private updateSide(app: App): void {
     const run = app.run;
     const fight = app.inFight ? app.fight : null;
-    const sig = `${app.version}|${fight?.q.length ?? -1}`;
+    const sig = `${app.version}|${fight?.q.length ?? -1}|${fight?.waves.length ?? -1}`;
     if (sig === this.sideSig) return;
     this.sideSig = sig;
     const counts = new Map<EnemyId, number>();
-    for (const g of fight?.q ?? []) counts.set(g.u, (counts.get(g.u) ?? 0) + g.n);
+    for (const g of [...(fight?.q ?? []), ...(fight?.waves.flat() ?? [])]) counts.set(g.u, (counts.get(g.u) ?? 0) + g.n);
     el('#sq').innerHTML = counts.size
       ? [...counts].map(([u, n]) => `<li><span>${ENEMY_NAMES[u]}</span><span>× ${n}</span></li>`).join('')
       : `<li><span>${fight ? 'Toutes les ombres sont sorties' : 'Aucun combat en cours'}</span></li>`;
     el('#sr').innerHTML = run?.relics.length
       ? run.relics.map((r) => `<li><span>${escapeHtml(RELICS[r].name)}</span></li>`).join('')
       : '<li><span>Aucune pour l\'instant</span></li>';
-    el('#sd').innerHTML = (run?.deck ?? [])
-      .map((c) => `<li><span>${escapeHtml(CARDS[c.key].name)} ${stars(c.lvl)}</span><span>${CARDS[c.key].cost} mana</span></li>`)
-      .join('');
+    const row = (c: { key: CardId; lvl: number }, extra = '') =>
+      `<li><span>${escapeHtml(CARDS[c.key].name)} ${stars(c.lvl)}${extra}</span><span>${CARDS[c.key].cost} mana</span></li>`;
+    el('#sd').innerHTML = run
+      ? [...deckCards(run).map((c) => row(c)), ...reserveCards(run).map((c) => row(c, ' (réserve)'))].join('')
+      : '';
   }
 }

@@ -15,6 +15,7 @@ export const MANA_START = 6;
 export const MANA_SECONDS = 2.6;
 export const TIDE_MULT = 1.5;
 export const ASSAULT_DELAY = 5;
+export const WAVE_PAUSE = 4;
 export const AMPLE_MANA = 2;
 export const TIDE_FLOOR = 8;
 export const WON_PAUSE = 1.6;

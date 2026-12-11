@@ -1,3 +1,4 @@
+import { UNITS } from '../data/units';
 import { rand } from './rng';
 import { addEntity, emptyState, placeTowers } from './state';
 import type { EnemyId, Side, State, TroopId } from './types';
@@ -22,7 +23,7 @@ const SCENE: ReadonlyArray<readonly [TroopId | EnemyId, Side, number, number]> =
 
 export function titleScene(seed: number): State {
   const s = emptyState(seed);
-  placeTowers(s, [1700, 1700, 3000]);
+  placeTowers(s, [UNITS.tower.hp, UNITS.tower.hp, UNITS.king.hp]);
   for (const [u, side, x, y] of SCENE) {
     const e = addEntity(s, u, side, x, y);
     if (rand(s) < 0.4) e.hp = Math.round(e.max * 0.6);

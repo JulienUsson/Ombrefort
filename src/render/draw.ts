@@ -58,7 +58,11 @@ export function render(c: Ctx, s: State, view: View, ptr: Pointer | null, clock:
   for (const e of list) if (isTower(e.u) || e.hp < e.max) drawBar(c, e);
   for (const f of s.fx) drawFx(c, f);
   if (s.phase === 'between' && !s.paused) {
-    outlinedText(c, `L'assaut commence dans ${Math.ceil(s.bt)} s`, COLS / 2, 6.5, 1, '#fff', OUTLINE);
+    const label = s.wave > 1 ? `Vague ${s.wave} / ${s.waveCount} dans ${Math.ceil(s.bt)} s` : `L'assaut commence dans ${Math.ceil(s.bt)} s`;
+    outlinedText(c, label, COLS / 2, 6.5, 1, '#fff', OUTLINE);
+  }
+  if (s.waveCount > 1 && (s.phase === 'play' || s.phase === 'between')) {
+    outlinedText(c, `Vague ${s.wave} / ${s.waveCount}`, COLS / 2, 2.6, 0.8, '#fff', OUTLINE);
   }
   if (sel && ptr?.inside && canAct(s)) {
     const ok = s.mana >= sel.cost;

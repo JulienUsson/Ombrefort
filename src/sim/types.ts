@@ -149,6 +149,9 @@ export interface State {
   bt: number;
   wonT: number;
   q: SpawnGroup[];
+  waves: SpawnGroup[][];
+  wave: number;
+  waveCount: number;
   ents: Entity[];
   proj: Projectile[];
   fx: Fx[];

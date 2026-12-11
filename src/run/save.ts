@@ -1,7 +1,9 @@
-import type { State } from '../sim';
+import { deckCapacity } from './run';
+import type { CardInst, State } from '../sim';
 import type { Run } from './types';
 
-const KEY = 'ombrefort.save.v1';
+const KEY = 'ombrefort.save.v2';
+const LEGACY_KEYS = ['ombrefort.save.v1'];
 const BEST_KEY = 'ombrefort.best.v1';
 
 export interface Save {
@@ -17,13 +19,28 @@ function storage(): Storage | null {
   }
 }
 
+interface RunV1 extends Omit<Run, 'version' | 'cards' | 'deck'> {
+  version: 1;
+  deck: CardInst[];
+}
+
+export function migrate(data: { run: Run | RunV1; fight: State | null }): Save | null {
+  const run = data.run;
+  if (run?.version === 2) return Array.isArray(run.cards) ? (data as Save) : null;
+  if (run?.version !== 1 || !Array.isArray(run.deck)) return null;
+  const { deck, ...rest } = run;
+  const next: Run = { ...rest, version: 2, cards: deck, deck: [] };
+  next.deck = deck.slice(0, deckCapacity(next)).map((c) => c.uid);
+  return { run: next, fight: null };
+}
+
 export function loadSave(): Save | null {
   try {
-    const raw = storage()?.getItem(KEY);
+    const store = storage();
+    const raw = store?.getItem(KEY) ?? LEGACY_KEYS.map((k) => store?.getItem(k)).find(Boolean);
     if (!raw) return null;
-    const data = JSON.parse(raw) as Save;
-    if (data?.run?.version !== 1 || !Array.isArray(data.run.deck)) return null;
-    if (data.run.screen === 'over' || data.run.screen === 'victory') return null;
+    const data = migrate(JSON.parse(raw));
+    if (!data || data.run.screen === 'over' || data.run.screen === 'victory') return null;
     return data;
   } catch {
     return null;
@@ -40,7 +57,8 @@ export function writeSave(save: Save): void {
 
 export function clearSave(): void {
   try {
-    storage()?.removeItem(KEY);
+    const store = storage();
+    for (const k of [KEY, ...LEGACY_KEYS]) store?.removeItem(k);
   } catch {
     return;
   }
