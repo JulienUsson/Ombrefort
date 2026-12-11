@@ -1,4 +1,4 @@
-import { COLS, DEPLOY_MIN_Y, FORMATIONS, LANES, ROWS } from '../data/arena';
+import { COLS, DEPLOY_MIN_Y, FORMATIONS, ROWS } from '../data/arena';
 import { CARDS } from '../data/cards';
 import { UNITS } from '../data/units';
 import { canAct, cardOf, deployPos, isTower, riftOpen } from '../sim';
@@ -29,8 +29,6 @@ export function render(c: Ctx, s: State, view: View, ptr: Pointer | null, clock:
   if (sel?.kind === 'troop') {
     c.fillStyle = 'rgba(120,10,30,.22)';
     c.fillRect(0, 0, COLS, DEPLOY_MIN_Y);
-    c.fillStyle = 'rgba(0,0,0,.14)';
-    c.fillRect(LANES[0].max, DEPLOY_MIN_Y, LANES[1].min - LANES[0].max, ROWS - DEPLOY_MIN_Y);
     c.setLineDash([0.4, 0.3]);
     line(c, 0, DEPLOY_MIN_Y, COLS, DEPLOY_MIN_Y, 'rgba(255,255,255,.7)', 0.06);
     c.setLineDash([]);

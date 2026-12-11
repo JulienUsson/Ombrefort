@@ -16,7 +16,7 @@ Ouvrez l'URL affichée. `--host` est activé, donc le jeu est aussi accessible d
 En combat :
 
 - toucher une carte puis le terrain, ou glisser la carte sur l'arène ;
-- l'arène a deux couloirs, un par pont. Une troupe reste dans son couloir : elle peut s'écarter un peu pour contourner ou se battre, mais jamais passer dans l'autre. Posée au milieu, elle rejoint le couloir le plus proche ;
+- l'arène a deux couloirs, un par pont. Une troupe reste dans son couloir : elle peut s'écarter un peu pour contourner ou se battre, mais jamais passer dans l'autre. On peut la poser au milieu : elle apparaît là où on la lâche, puis rejoint à pied le couloir le plus proche ;
 - les troupes se posent sous la rivière, puis remontent leur couloir vers les tours ennemies. Les sorts se lancent n'importe où et ne font qu'un tiers de leurs dégâts aux tours ;
 - `1` à `4` pour choisir une carte, `Échap` pour annuler, `Espace` pour la pause.
 

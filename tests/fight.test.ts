@@ -116,34 +116,44 @@ describe('fight', () => {
     expect(pickTarget(s, lancer)?.u).not.toBe('rodeur');
   });
 
-  it('keeps every unit inside its lane for a whole fight', () => {
+  it('never lets a unit drift away from its lane nor cross into the other one', () => {
     const s = fight({ seed: 9, floor: 4, deck: deckOf(['lance', 'golem', 'lucio', 'faucon', 'bomb', 'arch']) });
+    const outside = new Map<number, number>();
+    const away = (x: number, ln: number) => {
+      const lane = LANES[ln as 0 | 1];
+      return Math.max(0, lane.min - x, x - lane.max);
+    };
     let n = 0;
     for (let i = 0; i < 150 / TICK && (s.phase === 'play' || s.phase === 'between'); i++) {
       if (i % 90 === 0) {
         s.mana = MANA_MAX;
-        playCard(s, i % 4, i % 180 ? 6.5 : 11.5, 18 + (i % 7));
+        playCard(s, i % 4, 7 + (i % 5), 18 + (i % 7));
       }
       step(s, TICK);
       for (const e of s.ents) {
         if (UNITS[e.u].spd === 0 || e.ln < 0) continue;
-        const lane = LANES[e.ln as 0 | 1];
-        expect(e.x).toBeGreaterThanOrEqual(lane.min - 1e-9);
-        expect(e.x).toBeLessThanOrEqual(lane.max + 1e-9);
+        const d = away(e.x, e.ln);
+        expect(d).toBeLessThanOrEqual((outside.get(e.id) ?? d) + 1e-9);
+        expect(e.ln === 0 ? e.x < 9 + 2 : e.x > 9 - 2).toBe(true);
+        outside.set(e.id, d);
         n++;
       }
     }
     expect(n).toBeGreaterThan(1000);
   });
 
-  it('snaps a troop dropped between the lanes into the nearest lane', () => {
+  it('drops a troop in the middle where asked and walks it into the nearest lane', () => {
     const s = fight();
     inHand(s, 'golem');
     s.mana = MANA_MAX;
     playCard(s, 0, 8.6, 20);
     const golem = s.ents.find((e) => e.u === 'golem');
-    expect(golem?.ln).toBe(0);
-    expect(golem?.x).toBeLessThanOrEqual(LANES[0].max);
+    if (!golem) throw new Error('no golem');
+    expect(golem.x).toBeCloseTo(8.6);
+    expect(golem.ln).toBe(0);
+    advance(s, 8);
+    expect(golem.x).toBeLessThanOrEqual(LANES[0].max + 1e-9);
+    expect(golem.y).toBeLessThan(20);
   });
 
   it('hits enemy towers with spells for reduced damage', () => {

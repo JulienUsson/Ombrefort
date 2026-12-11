@@ -1,4 +1,4 @@
-import { DEPLOY_MIN_Y, FORMATIONS, LANES, ROWS } from '../data/arena';
+import { COLS, DEPLOY_MIN_Y, FORMATIONS, ROWS } from '../data/arena';
 import { CARDS, levelMult } from '../data/cards';
 import { castSpell } from './combat';
 import { addEntity, cardOf, laneOf } from './state';
@@ -6,13 +6,10 @@ import type { State } from './types';
 
 export const canAct = (s: State): boolean => (s.phase === 'play' || s.phase === 'between') && !s.paused;
 
-export function deployPos(x: number, y: number): { x: number; y: number } {
-  const lane = LANES[laneOf(x) as 0 | 1];
-  return {
-    x: Math.max(lane.min + 0.4, Math.min(lane.max - 0.4, x)),
-    y: Math.max(DEPLOY_MIN_Y, Math.min(ROWS - 0.7, y)),
-  };
-}
+export const deployPos = (x: number, y: number): { x: number; y: number } => ({
+  x: Math.max(0.7, Math.min(COLS - 0.7, x)),
+  y: Math.max(DEPLOY_MIN_Y, Math.min(ROWS - 0.7, y)),
+});
 
 export function playCard(s: State, slot: number, x: number, y: number): boolean {
   if (!canAct(s)) return false;
