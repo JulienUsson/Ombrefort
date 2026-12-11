@@ -32,10 +32,15 @@ export function pickTarget(s: State, e: Entity): Entity | null {
   return best;
 }
 
-export function clampLane(e: Entity): void {
+export function clampLane(e: Entity, from = e.x): void {
   const lane = LANES[e.ln as 0 | 1];
-  if (lane) e.x = Math.max(lane.min, Math.min(lane.max, e.x));
+  if (lane) e.x = Math.max(Math.min(lane.min, from), Math.min(Math.max(lane.max, from), e.x));
 }
+
+const intoLane = (e: Entity, x: number): number => {
+  const lane = LANES[e.ln as 0 | 1];
+  return lane ? Math.max(lane.min, Math.min(lane.max, x)) : x;
+};
 
 const BRIDGE_LANE = 0.7;
 
@@ -156,7 +161,8 @@ export function think(s: State, e: Entity, dt: number, byId: Map<number, Entity>
       strike(s, e.side, t, dmg, t.x, t.y, d.splash ?? 0, !!d.hitsAir);
     }
   } else if (d.spd > 0) {
-    const [wx, wy] = waypoint(e, t.x, t.y);
+    const [px, wy] = waypoint(e, t.x, t.y);
+    const wx = intoLane(e, px);
     const dx = wx - e.x;
     const dy = wy - e.y;
     const l = Math.hypot(dx, dy);
@@ -170,6 +176,7 @@ export function think(s: State, e: Entity, dt: number, byId: Map<number, Entity>
 
 export function separate(s: State): void {
   const a = s.ents;
+  const x0 = a.map((e) => e.x);
   for (let i = 0; i < a.length; i++) {
     for (let j = i + 1; j < a.length; j++) {
       const p = a[i] as Entity;
@@ -195,16 +202,16 @@ export function separate(s: State): void {
       q.y += (dy * o * qs) / tot;
     }
   }
-  for (const e of a) {
+  a.forEach((e, i) => {
     const u = UNITS[e.u];
-    if (u.building) continue;
+    if (u.building) return;
     e.x = Math.max(u.r * 0.6, Math.min(COLS - u.r * 0.6, e.x));
-    clampLane(e);
+    clampLane(e, x0[i]);
     e.y = Math.max(0.3, Math.min(ROWS - 0.3, e.y));
     if (!u.air && e.y > RIVER_TOP && e.y < RIVER_BOTTOM) {
       const bx = nearestBridge(e.x);
       if (Math.abs(e.x - bx) > 1.1) e.y = e.y < RIVER_MID ? RIVER_TOP : RIVER_BOTTOM;
       else e.x = Math.max(bx - 0.8, Math.min(bx + 0.8, e.x));
     }
-  }
+  });
 }
