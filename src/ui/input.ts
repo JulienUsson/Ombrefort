@@ -1,14 +1,8 @@
+import type { Action, App } from '../app';
 import { COLS, ROWS } from '../data/arena';
 import type { Pointer } from '../render/draw';
-import { applyBoon, canAct, playCard } from '../sim';
-import type { BoonId, State } from '../sim';
+import { canAct, playCard } from '../sim';
 import { el } from './dom';
-
-export interface Game {
-  state: State;
-  pointer: Pointer | null;
-  newGame(): void;
-}
 
 interface Drag {
   slot: number;
@@ -18,7 +12,7 @@ interface Drag {
   was: number | null;
 }
 
-export function bindInput(game: Game, canvas: HTMLCanvasElement): void {
+export function bindInput(app: App, canvas: HTMLCanvasElement, install: () => void): void {
   const cards = el('#cards');
   let drag: Drag | null = null;
 
@@ -26,34 +20,29 @@ export function bindInput(game: Game, canvas: HTMLCanvasElement): void {
     const r = canvas.getBoundingClientRect();
     const x = ((ev.clientX - r.left) / r.width) * COLS;
     const y = ((ev.clientY - r.top) / r.height) * ROWS;
-    game.pointer = { x, y, inside: x >= 0 && x <= COLS && y >= 0 && y <= ROWS };
-    return game.pointer;
+    app.pointer = { x, y, inside: x >= 0 && x <= COLS && y >= 0 && y <= ROWS };
+    return app.pointer;
   };
 
+  const fight = () => (app.inFight ? app.fight : null);
+
   const deploy = (): void => {
-    const s = game.state;
-    const p = game.pointer;
-    if (s.sel === null || !p?.inside) return;
+    const s = fight();
+    const p = app.pointer;
+    if (!s || s.sel === null || !p?.inside) return;
     playCard(s, s.sel, p.x, p.y);
   };
 
   const select = (slot: number): void => {
-    const s = game.state;
-    if (!canAct(s) || slot >= s.hand.length) return;
+    const s = fight();
+    if (!s || !canAct(s) || slot >= s.hand.length) return;
     s.sel = s.sel === slot ? null : slot;
-  };
-
-  const togglePause = (): void => {
-    const s = game.state;
-    if (s.phase !== 'play' && s.phase !== 'between') return;
-    s.paused = !s.paused;
-    s.sel = null;
   };
 
   cards.addEventListener('pointerdown', (ev) => {
     const b = (ev.target as HTMLElement).closest<HTMLElement>('.card');
-    const s = game.state;
-    if (!b || !canAct(s)) return;
+    const s = fight();
+    if (!b || !s || !canAct(s)) return;
     ev.preventDefault();
     const slot = Number(b.dataset.i);
     drag = { slot, x: ev.clientX, y: ev.clientY, moved: false, was: s.sel };
@@ -79,43 +68,52 @@ export function bindInput(game: Game, canvas: HTMLCanvasElement): void {
     const d = drag;
     drag = null;
     const p = setPointer(ev);
+    const s = fight();
     if (d.moved) {
       if (p.inside) deploy();
-    } else if (d.was === d.slot) {
-      game.state.sel = null;
+    } else if (s && d.was === d.slot) {
+      s.sel = null;
     }
-    if (ev.pointerType === 'touch' && game.state.sel === null) game.pointer = null;
+    if (ev.pointerType === 'touch' && fight()?.sel == null) app.pointer = null;
+  });
+
+  window.addEventListener('pointercancel', () => {
+    drag = null;
   });
 
   canvas.addEventListener('pointerup', (ev) => {
     if (drag) return;
     setPointer(ev);
     deploy();
-    if (ev.pointerType === 'touch') game.pointer = null;
+    if (ev.pointerType === 'touch') app.pointer = null;
   });
 
   canvas.addEventListener('pointerleave', () => {
-    if (!drag) game.pointer = null;
+    if (!drag) app.pointer = null;
   });
 
   window.addEventListener('keydown', (ev) => {
+    if (!el('#ov').hidden) {
+      if (ev.key === 'Escape' && app.deckOpen) app.do('close');
+      return;
+    }
+    const s = fight();
     if (ev.key >= '1' && ev.key <= '4') select(Number(ev.key) - 1);
-    else if (ev.key === 'Escape') game.state.sel = null;
+    else if (ev.key === 'Escape' && s) s.sel = null;
     else if (ev.key === ' ' && !(ev.target as HTMLElement).closest?.('button')) {
       ev.preventDefault();
-      togglePause();
+      app.do('pause');
     }
   });
 
-  el('#pauseB').addEventListener('click', togglePause);
-  el('#resB').addEventListener('click', togglePause);
-  el('#callB').addEventListener('click', () => {
-    if (game.state.phase === 'between') game.state.bt = 0;
-  });
-  el('#goB').addEventListener('click', () => game.newGame());
-  document.querySelectorAll('.rb').forEach((b) => b.addEventListener('click', () => game.newGame()));
-  el('#boons').addEventListener('click', (ev) => {
-    const b = (ev.target as HTMLElement).closest<HTMLElement>('.boon');
-    if (b?.dataset.b) applyBoon(game.state, b.dataset.b as BoonId);
+  el('#pauseB').addEventListener('click', () => app.do('pause'));
+  el('#deckB').addEventListener('click', () => app.do(app.deckOpen ? 'close' : 'deck'));
+  el('#callB').addEventListener('click', () => app.do('call'));
+  el('#ovs').addEventListener('click', (ev) => {
+    const b = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-act]');
+    if (!b || b.disabled) return;
+    const act = b.dataset.act ?? '';
+    if (act === 'install') install();
+    else app.do(act as Action, b.dataset.arg ?? '');
   });
 }

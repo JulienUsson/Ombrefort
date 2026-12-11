@@ -9,12 +9,20 @@
     "preview": "vite preview --host",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "icons": "pwa-assets-generator",
+    "build:single": "tsc --noEmit && vite build --mode single"
   },
   "devDependencies": {
+    "@vite-pwa/assets-generator": "^2.0.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.2",
+    "vite-plugin-pwa": "^2.0.0",
     "vite-plugin-singlefile": "^2.3.4",
     "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@fontsource/lilita-one": "^5.3.1",
+    "@fontsource/nunito": "^5.3.1"
   }
 }

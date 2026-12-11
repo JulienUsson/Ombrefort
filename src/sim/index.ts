@@ -1,7 +1,18 @@
 export * from './types';
-export { createState, addEntity, isTower, enemiesAlive, towersStanding } from './state';
-export { makeWave, startWave, waveCleared } from './waves';
-export { applyBoon } from './boons';
+export {
+  addEntity,
+  cardOf,
+  createFight,
+  emptyState,
+  enemiesAlive,
+  handSize,
+  isTower,
+  relicMods,
+  towerHp,
+  towersStanding,
+} from './state';
+export { makeWave, startAssault } from './waves';
 export { step, advance, manaRate, TICK } from './step';
 export { playCard, deployPos, canAct } from './play';
-export { newGame, titleScene } from './game';
+export { titleScene } from './game';
+export { normalizeSeed, rand, pickOne, shuffle, type Seeded } from './rng';

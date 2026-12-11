@@ -1,12 +1,26 @@
 export type Side = 'p' | 'e';
-export type TroopId = 'lancier' | 'archere' | 'golem' | 'mage' | 'luciole' | 'baliste';
+export type TroopId = 'lancier' | 'archere' | 'golem' | 'mage' | 'luciole' | 'baliste' | 'bombardier' | 'faucon';
 export type EnemyId = 'rodeur' | 'chauve' | 'cracheur' | 'brute' | 'belier' | 'colosse';
 export type GroupEnemyId = Exclude<EnemyId, 'colosse'>;
 export type TowerId = 'tower' | 'king';
 export type UnitId = TroopId | EnemyId | TowerId;
-export type CardId = 'lance' | 'arch' | 'golem' | 'mage' | 'lucio' | 'bal' | 'meteor' | 'gel';
-export type BoonId = 'heal' | 'rebuild' | 'regen' | 'dmg' | 'hp' | 'tdmg' | 'sdmg';
-export type Phase = 'title' | 'between' | 'play' | 'boon' | 'over' | 'win';
+export type CardId =
+  | 'lance'
+  | 'arch'
+  | 'lucio'
+  | 'bomb'
+  | 'faucon'
+  | 'golem'
+  | 'mage'
+  | 'bal'
+  | 'meteor'
+  | 'gel'
+  | 'soin'
+  | 'eclair';
+export type RelicId = 'regen' | 'dmg' | 'hp' | 'tdmg' | 'sdmg' | 'ample';
+export type Rarity = 'common' | 'rare';
+export type FightKind = 'combat' | 'elite' | 'boss';
+export type Phase = 'title' | 'between' | 'play' | 'won' | 'over';
 
 export interface UnitDef {
   hp: number;
@@ -24,27 +38,36 @@ export interface UnitDef {
   life?: number;
 }
 
-export interface TroopCard {
+interface CardBase {
   name: string;
   cost: number;
+  rarity: Rarity;
+  desc: string;
+}
+
+export interface TroopCard extends CardBase {
   kind: 'troop';
   unit: TroopId;
   count: 1 | 2 | 3 | 4;
-  desc: string;
 }
 
-export interface SpellCard {
-  name: string;
-  cost: number;
+export interface SpellCard extends CardBase {
   kind: 'spell';
+  effect: 'damage' | 'heal' | 'bolt';
   radius: number;
-  dmg: number;
+  amount: number;
   freeze?: number;
+  targets?: number;
   delay: number;
-  desc: string;
 }
 
 export type Card = TroopCard | SpellCard;
+
+export interface CardInst {
+  uid: number;
+  key: CardId;
+  lvl: number;
+}
 
 export interface Entity {
   id: number;
@@ -54,6 +77,7 @@ export interface Entity {
   y: number;
   hp: number;
   max: number;
+  pow: number;
   cd: number;
   tid: number;
   rt: number;
@@ -78,7 +102,8 @@ export interface Projectile {
 }
 
 export type Fx =
-  | { k: 'puff' | 'boom' | 'ice'; x: number; y: number; r: number; t: number; d: number; c: string }
+  | { k: 'puff' | 'boom' | 'ice' | 'heal'; x: number; y: number; r: number; t: number; d: number; c: string }
+  | { k: 'bolt'; x: number; y: number; t: number; d: number }
   | { k: 'txt' | 'ban'; x: number; y: number; t: number; d: number; txt: string };
 
 export interface SpawnGroup {
@@ -91,6 +116,7 @@ export interface SpawnGroup {
 export interface DelayedSpell {
   at: number;
   key: CardId;
+  lvl: number;
   x: number;
   y: number;
   st: number;
@@ -111,28 +137,39 @@ export interface Mods {
   regen: number;
 }
 
+export type TowerHp = [number | null, number | null, number];
+
 export interface State {
   phase: Phase;
   paused: boolean;
-  wave: number;
+  floor: number;
+  kind: FightKind;
   mana: number;
   wt: number;
   bt: number;
+  wonT: number;
   q: SpawnGroup[];
-  nextQ: SpawnGroup[] | null;
   ents: Entity[];
   proj: Projectile[];
   fx: Fx[];
   del: DelayedSpell[];
   ruins: Ruin[];
-  hand: CardId[];
-  cyc: CardId[];
+  deck: CardInst[];
+  hand: number[];
+  cyc: number[];
   kills: number;
   nid: number;
   mods: Mods;
-  taken: BoonId[];
-  offer: BoonId[];
   sel: number | null;
   time: number;
   seed: number;
+}
+
+export interface FightSetup {
+  seed: number;
+  floor: number;
+  kind: FightKind;
+  deck: CardInst[];
+  relics: RelicId[];
+  towers: TowerHp;
 }

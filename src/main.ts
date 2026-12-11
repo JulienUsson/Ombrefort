@@ -1,11 +1,17 @@
+import '@fontsource/lilita-one/latin-400.css';
+import '@fontsource/nunito/latin-600.css';
+import '@fontsource/nunito/latin-700.css';
+import '@fontsource/nunito/latin-800.css';
 import './style.css';
+import { App } from './app';
 import { COLS, ROWS } from './data/arena';
 import { type View, render } from './render/draw';
 import { buildCardIcons } from './render/icons';
-import { TICK, newGame, step, titleScene } from './sim';
+import { TICK } from './sim';
 import { el } from './ui/dom';
 import { Hud } from './ui/hud';
-import { type Game, bindInput } from './ui/input';
+import { bindInput } from './ui/input';
+import { setupPwa } from './ui/pwa';
 
 const canvas = el<HTMLCanvasElement>('#arena');
 const ctx = canvas.getContext('2d');
@@ -13,14 +19,6 @@ if (!ctx) throw new Error('Canvas 2D unavailable');
 const stage = el('#stage');
 const wrap = el('#wrap');
 const view: View = { scale: 20, dpr: 1 };
-
-const game: Game = {
-  state: titleScene(Date.now()),
-  pointer: null,
-  newGame() {
-    this.state = newGame(Date.now());
-  },
-};
 
 function fit(): void {
   view.scale = Math.max(6, Math.min(wrap.clientWidth / COLS, wrap.clientHeight / ROWS));
@@ -35,8 +33,15 @@ const resizer = new ResizeObserver(fit);
 resizer.observe(wrap);
 fit();
 
-const hud = new Hud(buildCardIcons());
-bindInput(game, canvas);
+const app = new App();
+const pwa = setupPwa();
+const hud = new Hud(buildCardIcons(), pwa.install);
+bindInput(app, canvas, () => void pwa.prompt());
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) app.pauseFight();
+});
+window.addEventListener('pagehide', () => app.persist());
 
 let last = performance.now();
 let acc = 0;
@@ -48,17 +53,12 @@ function frame(now: number): void {
   clock += dt;
   acc += dt;
   while (acc >= TICK) {
-    step(game.state, TICK);
+    app.tick(TICK);
     acc -= TICK;
   }
-  render(ctx as CanvasRenderingContext2D, game.state, view, game.pointer, clock);
-  hud.update(game.state);
+  render(ctx as CanvasRenderingContext2D, app.active, view, app.pointer, clock);
+  hud.update(app);
   requestAnimationFrame(frame);
 }
-
-document.addEventListener('visibilitychange', () => {
-  const s = game.state;
-  if (document.hidden && (s.phase === 'play' || s.phase === 'between')) s.paused = true;
-});
 
 requestAnimationFrame(frame);

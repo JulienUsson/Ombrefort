@@ -2,7 +2,7 @@ import { FORMATIONS } from '../data/arena';
 import { CARDS, CARD_IDS } from '../data/cards';
 import { UNITS } from '../data/units';
 import type { CardId } from '../sim/types';
-import { circ, line, shade } from './shapes';
+import { circ, line, poly, shade } from './shapes';
 import { drawUnit } from './sprites';
 
 const SIZE = 120;
@@ -25,6 +25,16 @@ export function buildCardIcons(): Record<CardId, string> {
         line(c, 1.4, 1.4, 1.4 + Math.cos(a) * 0.8, 1.4 + Math.sin(a) * 0.8, '#2f7fc1', 0.12);
         circ(c, 1.4 + Math.cos(a) * 0.55, 1.4 + Math.sin(a) * 0.55, 0.1, '#2f7fc1');
       }
+    } else if (card.kind === 'spell' && card.effect === 'heal') {
+      circ(c, 1.4, 1.4, 1, '#c9f5d2');
+      shade(c, 1.4, 1.4, 1);
+      c.fillStyle = '#2f9a4a';
+      c.fillRect(1.22, 0.75, 0.36, 1.3);
+      c.fillRect(0.75, 1.22, 1.3, 0.36);
+    } else if (card.kind === 'spell' && card.effect === 'bolt') {
+      circ(c, 1.4, 1.4, 1, '#3b3357');
+      shade(c, 1.4, 1.4, 1);
+      poly(c, [[1.55, 0.5], [0.95, 1.5], [1.35, 1.5], [1.15, 2.3], [1.85, 1.15], [1.45, 1.15], [1.7, 0.5]], '#ffe45c');
     } else if (card.kind === 'spell') {
       circ(c, 1.9, 0.9, 0.7, 'rgba(255,150,50,.45)');
       circ(c, 1.35, 1.55, 0.75, '#6b3b22');

@@ -1,7 +1,7 @@
 import { COLS, DEPLOY_MIN_Y, FORMATIONS, ROWS } from '../data/arena';
-import { CARDS } from '../data/cards';
+import { CARDS, levelMult } from '../data/cards';
 import { castSpell } from './combat';
-import { addEntity } from './state';
+import { addEntity, cardOf } from './state';
 import type { State } from './types';
 
 export const canAct = (s: State): boolean => (s.phase === 'play' || s.phase === 'between') && !s.paused;
@@ -13,24 +13,26 @@ export const deployPos = (x: number, y: number): { x: number; y: number } => ({
 
 export function playCard(s: State, slot: number, x: number, y: number): boolean {
   if (!canAct(s)) return false;
-  const key = s.hand[slot];
-  if (!key) return false;
-  const c = CARDS[key];
+  const uid = s.hand[slot];
+  const inst = uid === undefined ? undefined : cardOf(s, uid);
+  if (uid === undefined || !inst) return false;
+  const c = CARDS[inst.key];
   if (s.mana < c.cost) {
     s.fx.push({ k: 'txt', x, y, t: 0, d: 0.9, txt: 'Pas assez de mana' });
     return false;
   }
   s.mana -= c.cost;
   if (c.kind === 'spell') {
-    if (c.delay > 0) s.del.push({ at: s.time + c.delay, key, x, y, st: s.time });
-    else castSpell(s, key, x, y);
+    if (c.delay > 0) s.del.push({ at: s.time + c.delay, key: inst.key, lvl: inst.lvl, x, y, st: s.time });
+    else castSpell(s, inst.key, inst.lvl, x, y);
   } else {
     const p = deployPos(x, y);
-    for (const [ox, oy] of FORMATIONS[c.count]) addEntity(s, c.unit, 'p', p.x + ox, p.y + oy);
+    const mult = levelMult(inst.key, inst.lvl);
+    for (const [ox, oy] of FORMATIONS[c.count]) addEntity(s, c.unit, 'p', p.x + ox, p.y + oy, mult);
   }
-  s.cyc.push(key);
+  s.cyc.push(uid);
   const next = s.cyc.shift();
-  if (next) s.hand[slot] = next;
+  if (next !== undefined) s.hand[slot] = next;
   s.sel = null;
   return true;
 }
