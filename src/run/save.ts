@@ -1,9 +1,10 @@
+import { STARTER_ITEMS } from '../data/items';
 import { deckCapacity } from './run';
-import type { CardInst, State } from '../sim';
-import type { Run } from './types';
+import type { CardInst, ItemId, State } from '../sim';
+import type { Reward, Run } from './types';
 
-const KEY = 'ombrefort.save.v3';
-const LEGACY_KEYS = ['ombrefort.save.v2', 'ombrefort.save.v1'];
+const KEY = 'ombrefort.save.v4';
+const LEGACY_KEYS = ['ombrefort.save.v3', 'ombrefort.save.v2', 'ombrefort.save.v1'];
 const BEST_KEY = 'ombrefort.best.v1';
 
 export interface Save {
@@ -24,17 +25,25 @@ interface RunV1 extends Omit<Run, 'version' | 'cards' | 'deck'> {
   deck: CardInst[];
 }
 
-interface RunV2 extends Omit<Run, 'version'> {
-  version: 2;
+interface RunV3 extends Omit<Run, 'version' | 'items' | 'reward'> {
+  version: 2 | 3;
+  reward: (Omit<Reward, 'items'> & { items?: ItemId[] }) | null;
 }
 
-export function migrate(data: { run: Run | RunV2 | RunV1; fight: State | null }): Save | null {
+const withItems = (run: RunV3 | Omit<RunV1, 'deck'>): Pick<Run, 'version' | 'items' | 'reward'> => ({
+  version: 4,
+  items: [...STARTER_ITEMS],
+  reward: run.reward ? { ...run.reward, items: run.reward.items ?? [] } : null,
+});
+
+export function migrate(data: { run: Run | RunV3 | RunV1; fight: State | null }): Save | null {
   const run = data.run;
-  if (run?.version === 3) return Array.isArray(run.cards) ? (data as Save) : null;
-  if (run?.version === 2) return Array.isArray(run.cards) ? { run: { ...run, version: 3 }, fight: null } : null;
+  if (run?.version === 4) return Array.isArray(run.cards) && Array.isArray(run.items) ? (data as Save) : null;
+  if (run?.version === 3) return Array.isArray(run.cards) ? { run: { ...run, ...withItems(run) }, fight: data.fight } : null;
+  if (run?.version === 2) return Array.isArray(run.cards) ? { run: { ...run, ...withItems(run) }, fight: null } : null;
   if (run?.version !== 1 || !Array.isArray(run.deck)) return null;
   const { deck, ...rest } = run;
-  const next: Run = { ...rest, version: 3, cards: deck, deck: [] };
+  const next: Run = { ...rest, ...withItems(rest), cards: deck, deck: [] };
   next.deck = deck.slice(0, deckCapacity(next)).map((c) => c.uid);
   return { run: next, fight: null };
 }

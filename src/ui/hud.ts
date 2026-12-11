@@ -1,6 +1,7 @@
 import type { App } from '../app';
 import { TIDE_FLOOR } from '../data/arena';
 import { CARDS, RELICS } from '../data/cards';
+import { ITEMS } from '../data/items';
 import { FLOORS } from '../data/run';
 import { currentFloor, deckCapacity, deckCards, reserveCards } from '../run/run';
 import { type CardId, type State, cardOf } from '../sim';
@@ -67,7 +68,7 @@ export class Hud {
         const c = CARDS[inst.key];
         const label = escapeHtml(`${c.name}, ${c.cost} mana${inst.lvl > 1 ? `, niveau ${inst.lvl}` : ''}`);
         slots.push(
-          `<button class="card${s.sel === i ? ' sel' : ''}" data-i="${i}" aria-label="${label}"><span class="cost">${c.cost}</span><span class="stars">${stars(inst.lvl)}</span><img src="${this.icons[inst.key]}" alt=""><b>${escapeHtml(c.name)}</b></button>`,
+          `<button class="card${s.sel === i ? ' sel' : ''}" data-i="${i}" aria-label="${label}"><span class="cost">${c.cost}</span><span class="stars">${stars(inst.lvl)}</span><img src="${this.icons[inst.key]}" alt="">${inst.item ? `<span class="itm">${escapeHtml(ITEMS[inst.item].short)}</span>` : ''}<b>${escapeHtml(c.name)}</b></button>`,
         );
       }
       this.cards.innerHTML = slots.join('');
@@ -104,6 +105,13 @@ export class Hud {
     el('#sr').innerHTML = run?.relics.length
       ? run.relics.map((r) => `<li><span>${escapeHtml(RELICS[r].name)}</span></li>`).join('')
       : '<li><span>Aucune pour l\'instant</span></li>';
+    const owned = [...(run?.items ?? []), ...(run?.cards.flatMap((c) => (c.item ? [c.item] : [])) ?? [])];
+    el('#si').innerHTML = owned.length
+      ? [
+          ...(run?.cards ?? []).filter((c) => c.item).map((c) => `<li><span>${escapeHtml(ITEMS[c.item!].name)}</span><span>${escapeHtml(CARDS[c.key].name)}</span></li>`),
+          ...(run?.items ?? []).map((i) => `<li><span>${escapeHtml(ITEMS[i].name)}</span><span>libre</span></li>`),
+        ].join('')
+      : '<li><span>Aucun pour l\'instant</span></li>';
     const row = (c: { key: CardId; lvl: number }, extra = '') =>
       `<li><span>${escapeHtml(CARDS[c.key].name)} ${stars(c.lvl)}${extra}</span><span>${CARDS[c.key].cost} mana</span></li>`;
     el('#sd').innerHTML = run

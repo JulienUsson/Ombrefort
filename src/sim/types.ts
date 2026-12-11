@@ -17,6 +17,7 @@ export type CardId =
   | 'gel'
   | 'soin'
   | 'eclair';
+export type ItemId = 'siege' | 'garde' | 'chasse' | 'bourreau' | 'colosse';
 export type RelicId = 'regen' | 'dmg' | 'hp' | 'tdmg' | 'sdmg' | 'ample';
 export type Rarity = 'common' | 'rare';
 export type FightKind = 'combat' | 'elite' | 'boss';
@@ -67,6 +68,7 @@ export interface CardInst {
   uid: number;
   key: CardId;
   lvl: number;
+  item?: ItemId;
 }
 
 export interface Entity {
@@ -85,6 +87,9 @@ export interface Entity {
   frz: number;
   fl: number;
   atk: number;
+  pri?: ItemId;
+  hx?: number;
+  hy?: number;
   dead?: boolean;
 }
 

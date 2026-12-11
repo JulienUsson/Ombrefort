@@ -74,6 +74,10 @@ button.tile:hover:not(:disabled){background:#fff}
 button.tile:disabled{opacity:.45;cursor:not-allowed}
 button.tile[data-picked]{outline:4px solid var(--mana);outline-offset:2px;transform:translateY(-3px)}
 .tile .tag{font-size:12px;color:#7a5a32}
+.tile .tag.item{color:#6a1fa0;font-weight:800}
+.opt.picked{outline:4px solid var(--mana);outline-offset:2px}
+.opts.items{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.card .itm{position:absolute;left:50%;top:44%;transform:translateX(-50%);background:var(--mana);color:#fff;font:800 10px/1 Nunito,sans-serif;padding:2px 5px;border-radius:6px;white-space:nowrap}
 .tile.rare{border-color:var(--rare)}
 .tile img{width:64px;height:64px}
 .tile b{font:17px/1.1 "Lilita One",sans-serif;color:var(--cink)}
