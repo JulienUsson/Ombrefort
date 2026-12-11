@@ -46,7 +46,8 @@ export type Action =
   | 'resume'
   | 'abandon'
   | 'toggle'
-  | 'draft';
+  | 'draft'
+  | 'bestiary';
 
 export class App {
   run: Run | null = null;
@@ -54,6 +55,7 @@ export class App {
   scene: State = titleScene(Date.now());
   pointer: Pointer | null = null;
   deckOpen = false;
+  bestiary: 'troops' | 'shadows' | null = null;
   version = 0;
   saved: Save | null = loadSave();
   pick: number | null = null;
@@ -127,7 +129,17 @@ export class App {
         this.pick = null;
         this.touch();
         return;
+      case 'bestiary':
+        this.pauseFight();
+        this.bestiary = arg === 'shadows' ? 'shadows' : 'troops';
+        this.touch();
+        return;
       case 'close':
+        if (this.bestiary) {
+          this.bestiary = null;
+          this.touch();
+          return;
+        }
         this.deckOpen = false;
         this.touch();
         return;

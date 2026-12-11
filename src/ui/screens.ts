@@ -1,7 +1,8 @@
 import type { App } from '../app';
 import { CARDS, RELICS, levelMult } from '../data/cards';
 import { DECK_GROWTH_EVERY, DRAFT_ROUNDS, FLOORS, FORGE_COPIES, MAX_DECK, MIN_DECK, ROOMS } from '../data/run';
-import { UNITS } from '../data/units';
+import { GROUPS, SHADOWS, UNITS } from '../data/units';
+import { unitIcon } from '../render/icons';
 import {
   canEditDeck,
   canPact,
@@ -18,7 +19,7 @@ import {
   upgradable,
 } from '../run/run';
 import type { Run } from '../run/types';
-import type { CardId, CardInst } from '../sim';
+import type { CardId, CardInst, EnemyId, UnitDef } from '../sim';
 import { escapeHtml as h } from './dom';
 import type { Install } from './pwa';
 
@@ -103,7 +104,78 @@ function title(app: App, install: Install): string {
       ? '<p class="note">Pour l\'installer : bouton Partager, puis « Sur l\'écran d\'accueil ».</p>'
       : '';
   const best = app.best ? `<p class="note">Record : étage ${app.best} sur ${FLOORS}.</p>` : '';
-  return `<h2 id="ovt">Ombrefort</h2><p>Descendez les ${FLOORS} étages du donjon. Vous choisissez 4 cartes de départ, votre deck grandit à chaque étage, et votre donjon garde ses blessures jusqu'au bout. À chaque étage, abattez toutes les tours d'ombre.</p><div class="acts">${resume}${inst}</div>${best}`;
+  return `<h2 id="ovt">Ombrefort</h2><p>Descendez les ${FLOORS} étages du donjon. Vous choisissez 4 cartes de départ, votre deck grandit à chaque étage, et votre donjon garde ses blessures jusqu'au bout. À chaque étage, abattez toutes les tours d'ombre.</p><div class="acts">${resume}<button class="btn alt" data-act="bestiary">Bestiaire</button>${inst}</div>${best}`;
+}
+
+const CARD_ORDER = (Object.keys(CARDS) as CardId[]).sort(
+  (a, b) => Number(CARDS[a].kind === 'spell') - Number(CARDS[b].kind === 'spell') || CARDS[a].cost - CARDS[b].cost || CARDS[a].name.localeCompare(CARDS[b].name),
+);
+
+const SHADOW_ORDER: (EnemyId | 'obelisk')[] = ['rodeur', 'chauve', 'cracheur', 'brute', 'belier', 'colosse', 'obelisk'];
+
+const speed = (v: number): string => (v === 0 ? 'Immobile' : v < 0.8 ? 'Lente' : v < 1.3 ? 'Moyenne' : 'Rapide');
+
+const reach = (d: UnitDef): string => (d.rng <= 1.6 ? 'Mêlée' : `${String(d.rng).replace('.', ',')} cases`);
+
+function traits(d: UnitDef): string[] {
+  const out: string[] = [];
+  if (d.air) out.push('Volant');
+  if (d.hitsAir) out.push('Touche les volants');
+  else if (!d.buildingsOnly) out.push('Ne touche pas les volants');
+  if (d.splash) out.push('Dégâts de zone');
+  if (d.buildingsOnly) out.push('Ne vise que les bâtiments');
+  if (d.kamikaze) out.push('Explose au contact');
+  if (d.heal) out.push(`Soigne ${d.heal} PV/s autour`);
+  if (d.summon) out.push(`Invoque ${d.summon.n} squelettes toutes les ${d.summon.every} s`);
+  if (d.life) out.push(`S'use en ${d.life} s`);
+  return out;
+}
+
+const chip = (label: string, value: string | number): string => `<span class="st"><i>${label}</i> ${value}</span>`;
+
+function beast(img: string, name: string, head: string, desc: string, stats: string[], tags: string[], rare = false): string {
+  const t = tags.length ? `<span class="tr">${tags.map((x) => `<em>${h(x)}</em>`).join('')}</span>` : '';
+  return `<div class="beast${rare ? ' rare' : ''}"><img src="${img}" alt=""><div><b>${h(name)}</b><span class="lvl">${head}</span><small>${h(desc)}</small><span class="sts">${stats.join('')}</span>${t}</div></div>`;
+}
+
+function troopEntry(icons: Icons, key: CardId): string {
+  const c = CARDS[key];
+  const head = `${c.cost} mana · ${c.rarity === 'rare' ? 'Rare' : 'Commune'}`;
+  if (c.kind === 'spell') {
+    const stats =
+      c.effect === 'rage'
+        ? [chip('Durée', `${c.rage ?? 0} s`), chip('Zone', c.radius)]
+        : [chip(c.effect === 'heal' ? 'Soin' : 'Dégâts', `${c.amount}${c.targets ? ` ×${c.targets}` : ''}`), chip('Zone', c.radius)];
+    const tags = c.freeze ? [`Fige ${c.freeze} s`] : c.effect === 'heal' || c.effect === 'rage' ? ['Vos troupes'] : ['Un tiers aux tours'];
+    return beast(icons[key], c.name, `Sort · ${head}`, c.desc, stats, tags, c.rarity === 'rare');
+  }
+  const d = UNITS[c.unit];
+  const n = c.count > 1 ? ` ×${c.count}` : '';
+  const stats = [chip('PV', `${d.hp}${n}`), chip('Dég', d.dmg), chip('Portée', reach(d)), chip('Vitesse', speed(d.spd))];
+  let out = beast(icons[key], c.name, `Troupe · ${head}`, c.desc, stats, traits(d), c.rarity === 'rare');
+  if (d.summon) {
+    const s = UNITS[d.summon.u];
+    out += beast(unitIcon(d.summon.u), 'Squelette', 'Invoqué', `Relevé par la ${c.name}, à son niveau.`, [chip('PV', s.hp), chip('Dég', s.dmg), chip('Portée', reach(s)), chip('Vitesse', speed(s.spd))], traits(s));
+  }
+  return out;
+}
+
+function shadowEntry(u: EnemyId | 'obelisk'): string {
+  const d = UNITS[u];
+  const info = SHADOWS[u];
+  const head = u === 'obelisk' ? 'Bâtiment' : u === 'colosse' ? 'Gardien' : `Dès l'étage ${GROUPS[u].from}`;
+  const stats = [chip('PV', d.hp), chip('Dég', d.dmg), chip('Portée', reach(d)), chip('Vitesse', speed(d.spd))];
+  return beast(unitIcon(u), info.name, head, info.desc, stats, traits(d), u === 'colosse');
+}
+
+function bestiary(icons: Icons, tab: 'troops' | 'shadows'): string {
+  const tabs = `<div class="tabs"><button data-act="bestiary" data-arg="troops"${tab === 'troops' ? ' aria-current="true"' : ''}>Vos troupes</button><button data-act="bestiary" data-arg="shadows"${tab === 'shadows' ? ' aria-current="true"' : ''}>Ombres</button></div>`;
+  const list = tab === 'troops' ? CARD_ORDER.map((k) => troopEntry(icons, k)).join('') : SHADOW_ORDER.map(shadowEntry).join('');
+  const note =
+    tab === 'troops'
+      ? 'Stats au niveau 1. Chaque niveau ajoute 20 % de PV et de dégâts aux troupes, 25 % aux sorts.'
+      : "Stats à l'étage 1. Les ombres gagnent 10 % de PV et 4 % de dégâts par étage, plus encore en élite.";
+  return `<h3 id="ovt">Bestiaire</h3>${tabs}<div class="beasts">${list}</div><p class="note">${note}</p><div class="acts"><button class="btn" data-act="close">Fermer</button></div>`;
 }
 
 function draft(run: Run, icons: Icons): string {
@@ -119,7 +191,7 @@ function map(run: Run): string {
     .map((k, i) => `<button class="door ${k}" data-act="door" data-arg="${i}"><b>${ROOMS[k].name}</b><span>${ROOMS[k].desc}</span></button>`)
     .join('');
   const lead = run.doors.length > 1 ? 'Choisissez une porte.' : run.doors[0] === 'boss' ? 'Le Gardien vous attend.' : 'Une seule porte mène plus bas.';
-  return `<h3 id="ovt">Étage ${floor} sur ${FLOORS}</h3><p>${lead}</p>${towers(run)}<div class="opts">${doors}</div><div class="acts"><button class="btn alt" data-act="deck">Gérer le deck (${deckLine(run)})</button></div>`;
+  return `<h3 id="ovt">Étage ${floor} sur ${FLOORS}</h3><p>${lead}</p>${towers(run)}<div class="opts">${doors}</div><div class="acts"><button class="btn alt" data-act="deck">Gérer le deck (${deckLine(run)})</button><button class="btn alt" data-act="bestiary">Bestiaire</button></div>`;
 }
 
 function reward(run: Run, icons: Icons): string {
@@ -186,7 +258,7 @@ function deck(run: Run, icons: Icons, pick: number | null): string {
 }
 
 const pause = (): string =>
-  '<h3 id="ovt">Pause</h3><p>Les ombres attendent.</p><div class="acts"><button class="btn" data-act="resume">Reprendre</button><button class="btn alt" data-act="deck">Voir le deck</button><button class="link" data-act="abandon">Abandonner la descente</button></div>';
+  '<h3 id="ovt">Pause</h3><p>Les ombres attendent.</p><div class="acts"><button class="btn" data-act="resume">Reprendre</button><button class="btn alt" data-act="deck">Voir le deck</button><button class="btn alt" data-act="bestiary">Bestiaire</button><button class="link" data-act="abandon">Abandonner la descente</button></div>';
 
 function end(app: App, run: Run, won: boolean): string {
   const head = won ? 'Ombrefort tient bon' : 'Le donjon est tombé';
@@ -197,6 +269,7 @@ function end(app: App, run: Run, won: boolean): string {
 }
 
 export function overlayKey(app: App): string | null {
+  if (app.bestiary) return `bestiary-${app.bestiary}`;
   const run = app.run;
   if (!run) return 'title';
   if (app.deckOpen) return 'deck';
@@ -205,6 +278,7 @@ export function overlayKey(app: App): string | null {
 }
 
 export function renderOverlay(app: App, key: string, icons: Icons, install: Install): string {
+  if (app.bestiary) return bestiary(icons, app.bestiary);
   const run = app.run;
   if (key === 'title' || !run) return title(app, install);
   switch (key) {

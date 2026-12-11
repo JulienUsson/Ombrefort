@@ -1,7 +1,7 @@
 import { FORMATIONS } from '../data/arena';
 import { CARDS, CARD_IDS } from '../data/cards';
 import { UNITS } from '../data/units';
-import type { CardId } from '../sim/types';
+import type { CardId, UnitId } from '../sim/types';
 import { circ, line, poly, shade } from './shapes';
 import { drawUnit } from './sprites';
 
@@ -62,4 +62,22 @@ export function buildCardIcons(): Record<CardId, string> {
     out[k] = canvas.toDataURL();
   }
   return out;
+}
+
+const unitIcons = new Map<UnitId, string>();
+
+export function unitIcon(u: UnitId): string {
+  const hit = unitIcons.get(u);
+  if (hit !== undefined) return hit;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = SIZE;
+  const c = canvas.getContext('2d');
+  if (!c) return '';
+  const r = UNITS[u].r;
+  const box = r * 2.2 + 1.2;
+  c.scale(SIZE / box, SIZE / box);
+  drawUnit(c, u, box / 2, box / 2 + r * 0.1, 0, null);
+  const url = canvas.toDataURL();
+  unitIcons.set(u, url);
+  return url;
 }
