@@ -1,5 +1,5 @@
+import { floorCurve } from '../data/units';
 import type { App } from '../app';
-import { TIDE_FLOOR } from '../data/arena';
 import { CARDS, RELICS } from '../data/cards';
 import { FLOORS } from '../data/run';
 import { currentFloor, deckCapacity, deckCards, reserveCards } from '../run/run';
@@ -55,7 +55,9 @@ export class Hud {
   private updateFight(s: State): void {
     this.manaFill.style.width = `${s.mana * 10}%`;
     setText(this.manaNum, String(Math.floor(s.mana)));
-    this.tide.hidden = s.floor < TIDE_FLOOR;
+    const tide = floorCurve('mana', s.floor);
+    this.tide.hidden = tide <= 1;
+    setText(this.tide, `Mana ×${String(tide).replace('.', ',')}`);
     const sig = `${s.hand.join()}|${s.sel}|${s.cyc[0]}|${s.deck.length}|${s.casts ?? 0}`;
     if (sig !== this.handSig) {
       this.handSig = sig;

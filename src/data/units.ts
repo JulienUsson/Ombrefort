@@ -81,12 +81,18 @@ export const GROUPS: Record<GroupEnemyId, { n: number; cost: number; from: numbe
 };
 
 export const ARMOR_MIN = 0.25;
-export const ENEMY_HP_PER_FLOOR = 0.12;
 export const STRUCTURE_HP_PER_FLOOR = 0.07;
-export const ENEMY_DMG_PER_FLOOR = 0.05;
 export const ELITE_HP_MULT = 1.15;
-export const WAVE_BASE = 4;
-export const WAVE_PER_FLOOR = 2.1;
+export const FLOOR_CURVE = {
+  budget: [7, 9, 11, 12.5, 14, 15.2, 16.4, 17.5, 18.5, 19.5],
+  hp: [1, 1.08, 1.16, 1.24, 1.31, 1.38, 1.44, 1.5, 1.55, 1.6],
+  dmg: [1, 1.04, 1.08, 1.12, 1.15, 1.18, 1.21, 1.24, 1.26, 1.28],
+  mana: [1, 1, 1.05, 1.1, 1.15, 1.2, 1.25, 1.3, 1.35, 1.4],
+} as const;
+export const floorCurve = (key: keyof typeof FLOOR_CURVE, floor: number): number => {
+  const t = FLOOR_CURVE[key];
+  return t[Math.max(0, Math.min(t.length - 1, floor - 1))]!;
+};
 export const LANE_BUDGET: Record<number, number> = { 1: 0.35, 2: 1, 3: 1 };
 export const TOWER_COUNT_HP: Record<number, number> = { 2: 1, 3: 0.7, 4: 0.55 };
 export const WAVE_GROWTH = 0.05;

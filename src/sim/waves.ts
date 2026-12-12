@@ -1,6 +1,6 @@
 import { ASC_FX } from '../data/meta';
 import { FLOORS } from '../data/run';
-import { GROUP_GAP, GROUPS, LANE_BUDGET, OVERTIME, WAVE_BASE, WAVE_GROWTH, WAVE_PER_FLOOR, WAVE_SHAPES } from '../data/units';
+import { GROUP_GAP, GROUPS, LANE_BUDGET, OVERTIME, WAVE_GROWTH, WAVE_SHAPES, floorCurve } from '../data/units';
 import { pickOne, rand } from './rng';
 import type { GroupEnemyId, SpawnGroup, State } from './types';
 
@@ -22,7 +22,7 @@ function makeWave(s: State, budget: number, opening: GroupEnemyId[], bosses: num
   return q.sort((a, b) => a.t - b.t);
 }
 
-const floorBase = (s: State): number => WAVE_BASE + s.floor * WAVE_PER_FLOOR;
+const floorBase = (s: State): number => floorCurve('budget', s.floor);
 
 const waveBase = (s: State): number => floorBase(s) * (LANE_BUDGET[s.lanes.length] ?? 1) * ((s.asc ?? 0) >= 8 ? ASC_FX.waves : 1);
 

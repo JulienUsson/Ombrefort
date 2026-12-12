@@ -235,8 +235,18 @@ export function generateMap(r: Seeded, asc = 0): MapNode[][] {
       for (let j = a; j <= b; j++) node.next.push(j);
     });
   }
+  for (let f = 2; f <= FLOORS; f++) {
+    if (isBossFloor(f) || CAMP_FLOORS.includes(f)) continue;
+    const before = CAMP_FLOORS.includes(f + 1);
+    floors[f - 1]!.forEach((node, j) => {
+      if (isFight(node.kind)) return;
+      if (before || floors[f - 2]!.some((p) => p.next.includes(j) && !isFight(p.kind))) node.kind = 'combat';
+    });
+  }
   return floors;
 }
+
+export const isFight = (room: RoomKind): boolean => room === 'combat' || room === 'elite' || room === 'boss';
 
 export function reachable(run: Run): number[] {
   const row = run.map[run.floor];

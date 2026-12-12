@@ -17,7 +17,7 @@ export const PACT_COST = 0.3;
 export const MAP = {
   first: 3,
   width: [2, 4] as const,
-  weights: { combat: 40, event: 24, elite: 14, shop: 11, altar: 11 },
+  weights: { combat: 50, event: 20, elite: 14, shop: 8, altar: 8 },
   eliteFrom: 3,
   shopFrom: 2,
   altarFrom: 3,
