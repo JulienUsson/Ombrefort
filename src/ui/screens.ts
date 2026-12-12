@@ -216,7 +216,7 @@ function bestiary(icons: Icons, tab: 'troops' | 'shadows' | 'relics', shards: nu
   const note =
     tab === 'troops'
       ? 'Stats au niveau 1. Chaque niveau ajoute 20 % de PV et de dégâts aux troupes, 25 % aux sorts.'
-      : "Stats à l'étage 1. Les ombres gagnent 10 % de PV et 4 % de dégâts par étage, plus encore en élite.";
+      : "Stats à l'étage 1. Les ombres gagnent en PV et en dégâts à chaque étage (+60 % de PV et +28 % de dégâts au dixième), plus encore en élite.";
   return `<h3 id="ovt">Bestiaire</h3>${tabs}<div class="beasts">${list}</div><p class="note">${note}</p><div class="acts"><button class="btn" data-act="close">Fermer</button></div>`;
 }
 

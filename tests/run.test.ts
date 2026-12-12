@@ -16,6 +16,7 @@ import {
   deckCards,
   endFight,
   enterRoom,
+  isFight,
   nextFloor,
   openForge,
   openPurge,
@@ -173,6 +174,24 @@ describe('run', () => {
     expect(fresh).not.toBeNull();
     takeCard(run, fresh);
     expect(run.cards).toHaveLength(5);
+  });
+
+  it('never chains two rooms without a fight, so every path holds at least six fights', () => {
+    for (let seed = 1; seed <= 200; seed++) {
+      const m = newRun(seed).map;
+      m.slice(0, -1).forEach((row, f) =>
+        row.forEach((n) => {
+          for (const j of n.next) expect(isFight(n.kind) || isFight(m[f + 1]![j]!.kind)).toBe(true);
+        }),
+      );
+      let fewest: number[] = m[0]!.map((n) => (isFight(n.kind) ? 1 : 0));
+      for (let f = 1; f < m.length; f++) {
+        const next = m[f]!.map(() => Infinity);
+        m[f - 1]!.forEach((p, i) => p.next.forEach((j) => (next[j] = Math.min(next[j]!, fewest[i]! + (isFight(m[f]![j]!.kind) ? 1 : 0)))));
+        fewest = next;
+      }
+      expect(Math.min(...fewest)).toBeGreaterThanOrEqual(6);
+    }
   });
 
   it('builds a map where every room is reachable, bosses close each act and paths never cross', () => {

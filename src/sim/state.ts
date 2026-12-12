@@ -3,7 +3,7 @@ import { CARDS } from '../data/cards';
 import { FIRST_LAYOUT, LAYOUTS, SHARED_TOWER } from '../data/layouts';
 import { MAX_HAND } from '../data/run';
 import { ASC_FX } from '../data/meta';
-import { ELITE_HP_MULT, ENEMY_DMG_PER_FLOOR, ENEMY_HP_PER_FLOOR, STRUCTURE_HP_PER_FLOOR, TOWER_COUNT_HP, UNITS } from '../data/units';
+import { ELITE_HP_MULT, STRUCTURE_HP_PER_FLOOR, TOWER_COUNT_HP, UNITS, floorCurve } from '../data/units';
 import { normalizeSeed, shuffle } from './rng';
 import type { CardId, CardInst, Entity, FightSetup, Lane, Mods, RelicId, Side, State, TowerId, UnitId } from './types';
 import { makeWaves } from './waves';
@@ -67,9 +67,9 @@ export function addEntity(s: State, u: UnitId, side: Side, x: number, y: number,
   let hpMult = 1;
   let pow = 1;
   if (side === 'e') {
-    const perFloor = isTower(u) ? STRUCTURE_HP_PER_FLOOR : ENEMY_HP_PER_FLOOR;
-    hpMult = (1 + perFloor * (s.floor - 1)) * (s.kind === 'elite' ? ELITE_HP_MULT : 1) * ((s.asc ?? 0) >= 1 && !isTower(u) ? ASC_FX.enemyHp : 1);
-    pow = (1 + ENEMY_DMG_PER_FLOOR * (s.floor - 1)) * ((s.asc ?? 0) >= 5 ? ASC_FX.enemyDmg : 1);
+    const grow = isTower(u) ? 1 + STRUCTURE_HP_PER_FLOOR * (s.floor - 1) : floorCurve('hp', s.floor);
+    hpMult = grow * (s.kind === 'elite' ? ELITE_HP_MULT : 1) * ((s.asc ?? 0) >= 1 && !isTower(u) ? ASC_FX.enemyHp : 1);
+    pow = floorCurve('dmg', s.floor) * ((s.asc ?? 0) >= 5 ? ASC_FX.enemyDmg : 1);
   } else if (isTower(u)) {
     pow = s.mods.tdmg;
   } else {
