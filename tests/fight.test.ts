@@ -509,6 +509,26 @@ describe('fight', () => {
     expect(bug.hp).toBe(bug.max);
   });
 
+  it('leaves a full-health Lancier standing after a boutefeu blast, even on floor 10', () => {
+    const s = startPlay(fight({ floor: 10 }));
+    const pike = addEntity(s, 'lancier', 'p', lane(0).x, 20);
+    const bomb = addEntity(s, 'boutefeu', 'e', lane(0).x, 18.5);
+    for (let i = 0; i < 4 / TICK && s.ents.includes(bomb); i++) {
+      s.wt = 0;
+      s.q = [];
+      pike.frz = 1;
+      step(s, TICK);
+    }
+    expect(s.ents.includes(bomb)).toBe(false);
+    expect(pike.hp).toBeGreaterThan(0);
+  });
+
+  it('takes a sapper several blasts to bring down a floor 1 tower', () => {
+    const s = fight();
+    const tower = s.ents.find((e) => e.u === 'obelisk');
+    expect(UNITS.sapeur.dmg * 4).toBeLessThan(tower?.max ?? 0);
+  });
+
   it('heals shadows around the shaman', () => {
     const s = startPlay(fight());
     const shaman = addEntity(s, 'chaman', 'e', 9, 6);
